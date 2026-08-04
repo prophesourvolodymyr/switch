@@ -29,7 +29,7 @@ final class SettingsStoreBridge {
         }
     }
 
-    func hostSettings(permissionModel: OnboardingModel? = nil) -> HostSettings {
+    func hostSettings(permissionModel: PermissionStatusModel? = nil) -> HostSettings {
         let launchAtLogin: Bool
         if #available(macOS 13.0, *) {
             launchAtLogin = SMAppService.mainApp.status == .enabled
@@ -47,14 +47,14 @@ final class SettingsStoreBridge {
 
     func remoteSettings() -> RemoteSettings { .defaults }
 
-    func hostDocument(permissionModel: OnboardingModel? = nil) -> SettingsDocument {
+    func hostDocument(permissionModel: PermissionStatusModel? = nil) -> SettingsDocument {
         let settings = hostSettings(permissionModel: permissionModel)
         let values = (try? CanonicalJSONDecoder().decode(JSONValue.self, from: canonicalBytes(settings))) ?? .object([:])
         return (try? SettingsDocument(namespace: .host, schemaVersion: HostSettings.currentSchemaVersion, values: values))
             ?? (try! SettingsDocument(namespace: .host, schemaVersion: 1, values: .object([:])))
     }
 
-    func writeHostDocument(permissionModel: OnboardingModel? = nil) {
+    func writeHostDocument(permissionModel: PermissionStatusModel? = nil) {
         try? store.write(hostDocument(permissionModel: permissionModel))
     }
 

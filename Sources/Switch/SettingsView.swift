@@ -105,7 +105,7 @@ final class SettingsModel: ObservableObject {
 }
 
 private enum SettingsTab: String, CaseIterable, Identifiable {
-    case general, picker, permissions, appearance, connection, about
+    case general, picker, permissions, appearance, host, about
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -113,7 +113,7 @@ private enum SettingsTab: String, CaseIterable, Identifiable {
         case .picker: return "Picker"
         case .permissions: return "Permissions"
         case .appearance: return "Appearance"
-        case .connection: return "Connection"
+        case .host: return "Host"
         case .about: return "About"
         }
     }
@@ -125,12 +125,27 @@ struct SettingsView: View {
     @ObservedObject private var prefs = SwitchPreferences.shared
     let hostService: ControlHostService?
     @State private var rejectMessage: String?
-    @State private var tab: SettingsTab = .general
+    @State private var tab: SettingsTab = .host
     @State private var draggedApp: String?
     @State private var openWindows: [WindowInfo] = []
 
     init(hostService: ControlHostService? = nil) {
         self.hostService = hostService
+    }
+    private var settingsBlueprint: AppSettingsBlueprint {
+        SwitchinToshSettingsBlueprint.make(
+            launchAtLogin: model.launchAtLogin,
+            autoUpdateCheck: model.autoUpdateCheck,
+            prefs: prefs,
+            accessibilityGranted: AXIsProcessTrusted(),
+            screenCaptureGranted: CGPreflightScreenCaptureAccess()
+        )
+    }
+
+    private func descriptor(for title: String) -> AppSettingItem? {
+        settingsBlueprint.sections
+            .flatMap(\.items)
+            .first { $0.title == title }
     }
 
     var body: some View {
@@ -143,13 +158,7 @@ struct SettingsView: View {
                 case .picker:      pickerTab
                 case .permissions: permissionsTab
                 case .appearance:  appearanceTab
-                case .connection:
-                    if let hostService {
-                        F01ConnectionSettingsView(service: hostService)
-                    } else {
-                        Text("Connection service unavailable.")
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    }
+                case .host:        hostTab
                 case .about:       AboutView()
                 }
             }
@@ -188,18 +197,6 @@ struct SettingsView: View {
     private var generalTab: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
-                section("Startup") {
-                    row(title: "Launch Switch at login",
-                        detail: "Run automatically when you sign in to your Mac.") {
-                        Toggle("", isOn: Binding(
-                            get: { model.launchAtLogin },
-                            set: { model.setLaunchAtLogin($0) }
-                        ))
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                        .tint(prefs.accent.color)
-                    }
-                }
 
                 section("Hotkeys") {
                     VStack(alignment: .leading, spacing: 12) {
@@ -258,6 +255,33 @@ struct SettingsView: View {
                         Button("Quit") { NSApp.terminate(nil) }
                             .controlSize(.small)
                     }
+                }
+            }
+            .padding(24)
+        }
+    }
+    private var hostTab: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 26) {
+                section("Startup") {
+                    row(title: "Launch Switch at login",
+                        detail: "Run automatically when you sign in to your Mac.") {
+                        Toggle("", isOn: Binding(
+                            get: { model.launchAtLogin },
+                            set: { model.setLaunchAtLogin($0) }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .tint(prefs.accent.color)
+                    }
+                }
+
+                if let hostService {
+                    F01ConnectionSettingsView(service: hostService, embedded: true)
+                } else {
+                    Text("Host service unavailable.")
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
             .padding(24)
@@ -770,12 +794,15 @@ struct SettingsView: View {
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let resolvedTitle = settingsBlueprint.sections
+            .first { $0.title.caseInsensitiveCompare(title) == .orderedSame }?
+            .title ?? title
+        return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Circle()
                     .fill(prefs.accent.color)
                     .frame(width: 5, height: 5)
-                Text(title.uppercased())
+                Text(resolvedTitle.uppercased())
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
                     .tracking(1.4)
                     .foregroundStyle(.secondary)
@@ -785,9 +812,10 @@ struct SettingsView: View {
     }
 
     private func row<Trailing: View>(title: String, detail: String, @ViewBuilder trailing: () -> Trailing) -> some View {
-        HStack(alignment: .center, spacing: 14) {
+        let setting = descriptor(for: title)
+        return HStack(alignment: .center, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.system(size: 13, weight: .medium))
+                Text(setting?.title ?? title).font(.system(size: 13, weight: .medium))
                 Text(detail)
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
@@ -906,7 +934,7 @@ struct SettingsView: View {
 
 struct PermissionsTabView: View {
     let accent: Color
-    @StateObject private var perms = OnboardingModel()
+    @StateObject private var perms = PermissionStatusModel()
 
     var body: some View {
         ScrollView {

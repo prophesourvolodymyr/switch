@@ -9,7 +9,6 @@
 /* Begin PBXBuildFile section */
 		0E3D5EC57538FE5A13589F7B /* SwitchPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFE977F5975B176C7D786534 /* SwitchPreferences.swift */; };
 		13BAC34E4030E0ED2F420CD2 /* ControlHostLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7A842EE23FA578D95693AEC /* ControlHostLifecycleTests.swift */; };
-		1B984B233A9A89439876455F /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75EB4243F7CE19624F4A0A30 /* OnboardingView.swift */; };
 		2005FCAE3A313D67669179C0 /* SettingsWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D992384B8C749F20B334B65 /* SettingsWindow.swift */; };
 		2104F38BECE0120212511119 /* AboutWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB7D16B8D6A15560E1A64F9 /* AboutWindow.swift */; };
 		39256923C26D7D1CDA636765 /* WindowStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 641C5F057D8A4EFC1C8BE899 /* WindowStore.swift */; };
@@ -28,7 +27,7 @@
 		76363F26B2DEB5187213C199 /* FocusTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9A3D8F9C36E6F8C1BEAC4E3 /* FocusTracker.swift */; };
 		7700F5FD7670A3CAE3F9A088 /* VisualEffectBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1CED7A5955E33B9AB728E58 /* VisualEffectBackdrop.swift */; };
 		7995D5EEC87929409D0BCA9E /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15D7721023CE3BCE4FFD2B9E /* Design.swift */; };
-		7DA1BFEF52FC2F2045825575 /* OnboardingModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CCD158C952F6D520A892742 /* OnboardingModel.swift */; };
+		7CF11C5BD5213E1FF1A4C7C4 /* SwitchinToshSettingsBlueprint.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFFC8F2DDE50DDDEF1BA5175 /* SwitchinToshSettingsBlueprint.swift */; };
 		8018C730BCD1945E55C0FC82 /* SettingsStoreBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 207A91CCC08BA3D24D1BF27C /* SettingsStoreBridge.swift */; };
 		8072882E1849688C40767878 /* StatusBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E19F968D3373084DE040848F /* StatusBarController.swift */; };
 		819C45B621C76AB15F1C7206 /* SwitchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80F30BA684C9C92A3A615082 /* SwitchApp.swift */; };
@@ -44,6 +43,9 @@
 		C3648145028D21FB0565CA8F /* DebugFocusHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76B4A24497D3F23F94DE1921 /* DebugFocusHarness.swift */; };
 		CA5DF6B8C1D8DE195C4BBB87 /* SwitchinToshCore in Frameworks */ = {isa = PBXBuildFile; productRef = 3A5C4E9E1D29517DDF250250 /* SwitchinToshCore */; };
 		DA618246746439F9C1F484CF /* BrowserTabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BABF2FCBDC94ACE142CC2C2 /* BrowserTabs.swift */; };
+		EE232A9A414117A660A54E23 /* SettingsBlueprintTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2CA8349CA2552C60B723D21 /* SettingsBlueprintTests.swift */; };
+		F3E666DE73D291EE1E2F1C30 /* PermissionStatusModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11B0795D904DDBFBDA462BFF /* PermissionStatusModel.swift */; };
+		FC957ADFE03BA46CDAAE1A16 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06BF39942B6912F77ADA070D /* AppSettings.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -57,13 +59,14 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		06BF39942B6912F77ADA070D /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		0B82C18224527032BF669113 /* Switch-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Switch-Bridging-Header.h"; sourceTree = "<group>"; };
+		11B0795D904DDBFBDA462BFF /* PermissionStatusModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionStatusModel.swift; sourceTree = "<group>"; };
 		1368BB60CD05B55A72A96A7E /* HotkeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyManager.swift; sourceTree = "<group>"; };
 		15D7721023CE3BCE4FFD2B9E /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
 		1A95FDFE8787FA5496E162E5 /* WindowEnumerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowEnumerator.swift; sourceTree = "<group>"; };
 		1BFABDBF0056C4239BF1745E /* ObjCException.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ObjCException.m; sourceTree = "<group>"; };
 		207A91CCC08BA3D24D1BF27C /* SettingsStoreBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsStoreBridge.swift; sourceTree = "<group>"; };
-		2CCD158C952F6D520A892742 /* OnboardingModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingModel.swift; sourceTree = "<group>"; };
 		32A8E66FCA2CC28FF6F2024D /* HotkeyConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyConfig.swift; sourceTree = "<group>"; };
 		3C9488339A819D27C7823C47 /* WindowMRU.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowMRU.swift; sourceTree = "<group>"; };
 		414A75E27BDF23E6D4EE4E68 /* ObjCException.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ObjCException.h; sourceTree = "<group>"; };
@@ -74,7 +77,6 @@
 		4F698E5569D9F000DE5CB0B9 /* AXWindowCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AXWindowCache.swift; sourceTree = "<group>"; };
 		5C1DF76D9554EA22AE6E35D1 /* CapabilityRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapabilityRegistry.swift; sourceTree = "<group>"; };
 		641C5F057D8A4EFC1C8BE899 /* WindowStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowStore.swift; sourceTree = "<group>"; };
-		75EB4243F7CE19624F4A0A30 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		76B4A24497D3F23F94DE1921 /* DebugFocusHarness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugFocusHarness.swift; sourceTree = "<group>"; };
 		800CBD93BAABC3D7F15BD7F6 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		80F30BA684C9C92A3A615082 /* SwitchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwitchApp.swift; sourceTree = "<group>"; };
@@ -85,6 +87,8 @@
 		984F780CBEC982E2297CF013 /* SwitchinToshCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SwitchinToshCore; path = ../Packages/SwitchinToshCore; sourceTree = SOURCE_ROOT; };
 		9D992384B8C749F20B334B65 /* SettingsWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindow.swift; sourceTree = "<group>"; };
 		A030195E1D4E0272310EEE20 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		AFFC8F2DDE50DDDEF1BA5175 /* SwitchinToshSettingsBlueprint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwitchinToshSettingsBlueprint.swift; sourceTree = "<group>"; };
+		B2CA8349CA2552C60B723D21 /* SettingsBlueprintTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsBlueprintTests.swift; sourceTree = "<group>"; };
 		B7A842EE23FA578D95693AEC /* ControlHostLifecycleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlHostLifecycleTests.swift; sourceTree = "<group>"; };
 		BDE568277846C11A93169D9D /* ControlHostService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlHostService.swift; sourceTree = "<group>"; };
 		C78A03CA4F31969A001BAF3C /* SkyLight.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SkyLight.framework; path = ../../../../../../../System/Library/PrivateFrameworks/SkyLight.framework; sourceTree = "<group>"; };
@@ -136,6 +140,7 @@
 				EAB7D16B8D6A15560E1A64F9 /* AboutWindow.swift */,
 				F9E112BC17B78470A68D13DF /* ActionRouter.swift */,
 				4714327F67C42288C9AE07C9 /* AppDelegate.swift */,
+				06BF39942B6912F77ADA070D /* AppSettings.swift */,
 				4F698E5569D9F000DE5CB0B9 /* AXWindowCache.swift */,
 				8BABF2FCBDC94ACE142CC2C2 /* BrowserTabs.swift */,
 				5C1DF76D9554EA22AE6E35D1 /* CapabilityRegistry.swift */,
@@ -148,9 +153,8 @@
 				1368BB60CD05B55A72A96A7E /* HotkeyManager.swift */,
 				414A75E27BDF23E6D4EE4E68 /* ObjCException.h */,
 				1BFABDBF0056C4239BF1745E /* ObjCException.m */,
-				2CCD158C952F6D520A892742 /* OnboardingModel.swift */,
-				75EB4243F7CE19624F4A0A30 /* OnboardingView.swift */,
 				D88228CB4353281D59E3BDA3 /* PairingCoordinator.swift */,
+				11B0795D904DDBFBDA462BFF /* PermissionStatusModel.swift */,
 				958689F0E031CA3624180407 /* PrivateSPI.swift */,
 				207A91CCC08BA3D24D1BF27C /* SettingsStoreBridge.swift */,
 				A030195E1D4E0272310EEE20 /* SettingsView.swift */,
@@ -158,6 +162,7 @@
 				E19F968D3373084DE040848F /* StatusBarController.swift */,
 				0B82C18224527032BF669113 /* Switch-Bridging-Header.h */,
 				80F30BA684C9C92A3A615082 /* SwitchApp.swift */,
+				AFFC8F2DDE50DDDEF1BA5175 /* SwitchinToshSettingsBlueprint.swift */,
 				44C063786609B14B2F38F1F8 /* SwitchModel.swift */,
 				DFE977F5975B176C7D786534 /* SwitchPreferences.swift */,
 				EE7B049C1D4C76CA96DFD217 /* SwitchView.swift */,
@@ -192,6 +197,7 @@
 			isa = PBXGroup;
 			children = (
 				B7A842EE23FA578D95693AEC /* ControlHostLifecycleTests.swift */,
+				B2CA8349CA2552C60B723D21 /* SettingsBlueprintTests.swift */,
 			);
 			path = SwitchHostTests;
 			sourceTree = "<group>";
@@ -339,6 +345,7 @@
 				2104F38BECE0120212511119 /* AboutWindow.swift in Sources */,
 				B8DA03322A604168C4EA921F /* ActionRouter.swift in Sources */,
 				5E9678A79E4F27B4D998FEE9 /* AppDelegate.swift in Sources */,
+				FC957ADFE03BA46CDAAE1A16 /* AppSettings.swift in Sources */,
 				DA618246746439F9C1F484CF /* BrowserTabs.swift in Sources */,
 				4133FAEF3142133FA8538498 /* CapabilityRegistry.swift in Sources */,
 				B2D7225B40A4F56DEC544DFA /* ControlHostService.swift in Sources */,
@@ -349,9 +356,8 @@
 				643CA8425EB0B7577A8EF264 /* HotkeyConfig.swift in Sources */,
 				C2FFBBFE35A97AC27E8DD2E4 /* HotkeyManager.swift in Sources */,
 				470EEEB311D67EA1424B73CB /* ObjCException.m in Sources */,
-				7DA1BFEF52FC2F2045825575 /* OnboardingModel.swift in Sources */,
-				1B984B233A9A89439876455F /* OnboardingView.swift in Sources */,
 				C2A7A005BC8A07276191FE73 /* PairingCoordinator.swift in Sources */,
+				F3E666DE73D291EE1E2F1C30 /* PermissionStatusModel.swift in Sources */,
 				4F53E92DFE600C8813B56CF4 /* PrivateSPI.swift in Sources */,
 				8018C730BCD1945E55C0FC82 /* SettingsStoreBridge.swift in Sources */,
 				BE727DF2F977F4A95AE0CA75 /* SettingsView.swift in Sources */,
@@ -361,6 +367,7 @@
 				41E7A883F8F92BDAFB16BE5F /* SwitchModel.swift in Sources */,
 				0E3D5EC57538FE5A13589F7B /* SwitchPreferences.swift in Sources */,
 				42098B7B863587B7D17478C2 /* SwitchView.swift in Sources */,
+				7CF11C5BD5213E1FF1A4C7C4 /* SwitchinToshSettingsBlueprint.swift in Sources */,
 				7700F5FD7670A3CAE3F9A088 /* VisualEffectBackdrop.swift in Sources */,
 				C3618C36949278E3FD4D1511 /* WindowEnumerator.swift in Sources */,
 				619EB7CE4B9DD117EDB98A9C /* WindowFocuser.swift in Sources */,
@@ -375,6 +382,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				13BAC34E4030E0ED2F420CD2 /* ControlHostLifecycleTests.swift in Sources */,
+				EE232A9A414117A660A54E23 /* SettingsBlueprintTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -546,7 +554,7 @@
 				);
 				INFOPLIST_FILE = Sources/Switch/Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
-				PRODUCT_BUNDLE_IDENTIFIER = "";
+				PRODUCT_BUNDLE_IDENTIFIER = com.tosh.switchintosh;
 				PRODUCT_NAME = SwitchinTosh;
 				SDKROOT = macosx;
 				SWIFT_OBJC_BRIDGING_HEADER = "Sources/Switch/Switch-Bridging-Header.h";

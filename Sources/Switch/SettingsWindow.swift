@@ -32,7 +32,7 @@ final class SettingsWindow {
             backing: .buffered,
             defer: false
         )
-        win.title = "Switch Settings"
+        win.title = "SwitchinTosh Settings"
         win.contentViewController = host
         win.center()
         win.isReleasedWhenClosed = false

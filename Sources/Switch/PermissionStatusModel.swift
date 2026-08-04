@@ -4,7 +4,7 @@ import CoreGraphics
 import SwiftUI
 
 @MainActor
-final class OnboardingModel: ObservableObject {
+final class PermissionStatusModel: ObservableObject {
     @Published var accessibility = false
     @Published var screenCapture = false
 

@@ -38,7 +38,7 @@ targets:
         SWIFT_OBJC_BRIDGING_HEADER: Sources/Switch/Switch-Bridging-Header.h
       configs:
         Debug:
-          PRODUCT_BUNDLE_IDENTIFIER:
+          PRODUCT_BUNDLE_IDENTIFIER: com.tosh.switchintosh
 
   SwitchHostTests:
     type: bundle.unit-test

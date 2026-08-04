@@ -22,8 +22,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotkey: HotkeyManager?
     private var window: SwitcherWindow?
     private var statusBar: StatusBarController?
-    private var onboardingModel: OnboardingModel?
-    private var onboardingWindow: NSWindow?
     private var focusTracker: FocusTracker?
     private var hostService: ControlHostService?
     private var hotkeyStarted = false
@@ -132,7 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self, weak window] enabled in
                 window?.applyContentSize()
                 if enabled && CGPreflightScreenCaptureAccess() == false {
-                    self?.showOnboarding()
+                    self?.showSettings()
                 } else if self?.requiredPermissionsGranted == true {
                     self?.startHotkeyIfNeeded()
                     self?.startFocusTrackerIfNeeded()
@@ -150,15 +148,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.hotkey = hotkey
         self.window = window
         self.statusBar = StatusBarController()
-        self.onboardingModel = OnboardingModel()
         self.focusTracker = FocusTracker()
         self.hostService = ControlHostService()
         self.hostService?.start()
 
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(showOnboarding),
-            name: .switchShowOnboarding, object: nil
-        )
         NotificationCenter.default.addObserver(
             self, selector: #selector(handleCheckForUpdates),
             name: .switchCheckForUpdates, object: nil
@@ -172,10 +165,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.hotkey?.reload()
         }
 
-        // Show onboarding if any permission is missing; otherwise install the tap.
-        if !requiredPermissionsGranted {
-            showOnboarding()
-        } else {
+        showSettings()
+        if requiredPermissionsGranted {
             startHotkeyIfNeeded()
             startFocusTrackerIfNeeded()
         }
@@ -245,11 +236,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // Relaunching while already running reopens Settings and restores the menu bar icon if it was dragged off.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         statusBar?.setHidden(UserDefaults.standard.bool(forKey: SwitchPreferences.hideMenuBarIconKey))
-        if requiredPermissionsGranted {
-            SettingsWindow.shared.show(hostService: hostService)
-        } else {
-            showOnboarding()
-        }
+        showSettings()
         return true
     }
 
@@ -307,38 +294,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
     }
 
-    @objc private func showOnboarding() {
-        guard let onboardingModel else { return }
-        if onboardingWindow == nil {
-            let host = NSHostingController(rootView: OnboardingView().environmentObject(onboardingModel))
-            let win = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 440, height: 260),
-                styleMask: [.titled, .closable],
-                backing: .buffered,
-                defer: false
-            )
-             win.title = "SwitchinTosh"
-            win.contentViewController = host
-            win.center()
-            win.isReleasedWhenClosed = false
-            win.delegate = self
-            onboardingWindow = win
+    private func showSettings() {
+        MainActor.assumeIsolated {
+            SettingsWindow.shared.show(hostService: hostService)
         }
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
-        onboardingWindow?.makeKeyAndOrderFront(nil)
     }
 }
 
-extension AppDelegate: NSWindowDelegate {
-    func windowWillClose(_ notification: Notification) {
-        guard let win = notification.object as? NSWindow, win == onboardingWindow else { return }
-        onboardingModel?.stopPolling()
-        onboardingWindow = nil
-        let settingsOpen = MainActor.assumeIsolated { SettingsWindow.shared.isVisible }
-        if !settingsOpen { NSApp.setActivationPolicy(.accessory) }
-    }
-}
 
 #if canImport(Sparkle)
 extension AppDelegate: SPUStandardUserDriverDelegate {

@@ -4,6 +4,12 @@ import SwitchinToshCore
 
 struct F01ConnectionSettingsView: View {
     @ObservedObject var service: ControlHostService
+    let embedded: Bool
+
+    init(service: ControlHostService, embedded: Bool = false) {
+        self._service = ObservedObject(wrappedValue: service)
+        self.embedded = embedded
+    }
     @State private var pairingDisplay: PairingAttemptDisplay?
     @State private var resetConfirmation = false
     @State private var revokeConfirmation = false
@@ -11,23 +17,20 @@ struct F01ConnectionSettingsView: View {
     @State private var message: String?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                hostSummary
-                pairingSection
-                permissionSection
-                installedAppsSection
-                actionsSection
-                if let message {
-                    Text(message)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+        Group {
+            if embedded {
+                connectionContent
+            } else {
+                ScrollView {
+                    connectionContent
+                        .padding(24)
                 }
             }
-            .padding(24)
         }
         .onChange(of: service.state) { _, state in
-            if state == .unpaired || state == .securityFailure { pairingDisplay = nil }
+            if state == .unpaired || state == .securityFailure {
+                pairingDisplay = nil
+            }
         }
         .confirmationDialog("Reset all SwitchinTosh connection data?", isPresented: $resetConfirmation, titleVisibility: .visible) {
             Button("Reset F01 Store", role: .destructive) {
@@ -58,6 +61,21 @@ struct F01ConnectionSettingsView: View {
             }
         } message: {
             Text("The device will need to pair again before it can connect.")
+        }
+    }
+
+    private var connectionContent: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            hostSummary
+            pairingSection
+            permissionSection
+            installedAppsSection
+            actionsSection
+            if let message {
+                Text(message)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 
