@@ -27,16 +27,23 @@ final class OnboardingModel: ObservableObject {
     }
 
     func refresh() {
-        accessibility = AXIsProcessTrusted()
+        let nextAccessibility = AXIsProcessTrusted()
+        if accessibility != nextAccessibility {
+            accessibility = nextAccessibility
+        }
+
+        let nextScreenCapture: Bool
         if #available(macOS 11.0, *) {
-            screenCapture = CGPreflightScreenCaptureAccess()
+            nextScreenCapture = CGPreflightScreenCaptureAccess()
         } else {
-            screenCapture = true
+            nextScreenCapture = true
+        }
+        if screenCapture != nextScreenCapture {
+            screenCapture = nextScreenCapture
         }
     }
 
     func openAccessibility() {
-        // Trigger the prompt as well so a system pop-up appears the first time.
         let key = "AXTrustedCheckOptionPrompt" as CFString
         _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
