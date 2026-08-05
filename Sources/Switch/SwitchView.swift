@@ -121,16 +121,11 @@ struct SwitchView: View {
         }
         .frame(width: model.panelSize.width, height: model.panelSize.height)
         .background {
-            // SwiftUI materials don't sample behind the panel pre-Tahoe (#81).
-            if #available(macOS 26.0, *) {
-                Rectangle().fill(prefs.backgroundBlur.material)
-            } else {
-                VisualEffectBackdrop(material: prefs.backgroundBlur.nsMaterial, blendingMode: .behindWindow)
-            }
+            VisualEffectBackdrop(material: prefs.backgroundBlur.nsMaterial, blendingMode: .behindWindow)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
                 .allowsHitTesting(false)
         }
