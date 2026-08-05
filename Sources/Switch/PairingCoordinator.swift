@@ -51,8 +51,8 @@ final class PairingCoordinator: ObservableObject {
     }
 
     func receive(_ request: PairingRequest) throws -> PairingAttempt {
-        expireIfNeeded()
-        guard let attempt = activeAttempt, let code = activeCode, attempt.id == request.attemptID,
+        guard let attempt = activeAttempt, activeCode != nil,
+              (request.attemptID == nil || attempt.id == request.attemptID),
               request.hostID == hostID, attempt.status == .pending,
               request.clientIdentity.role == .remote else {
             throw CoreError(code: .invalidInput)
@@ -61,7 +61,7 @@ final class PairingCoordinator: ObservableObject {
             clearActive(status: .expired)
             throw CoreError(code: .staleRequest)
         }
-        guard sha256Digest(Data(code.utf8)) == attempt.codeDigest, !request.clientPublicKey.isEmpty else {
+        guard sha256Digest(Data(request.code.utf8)) == attempt.codeDigest, !request.clientPublicKey.isEmpty else {
             throw CoreError(code: .invalidInput)
         }
         let updated = try PairingAttempt(

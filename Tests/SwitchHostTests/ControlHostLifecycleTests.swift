@@ -48,6 +48,19 @@ final class ControlHostLifecycleTests: XCTestCase {
         let display = service.beginPairing()
         let key = KeyAgreementIdentity()
         let client = try DeviceIdentity(id: try DeviceID("iphone-test"), role: .remote, displayName: "Test iPhone", protocolRange: .initial, createdAt: display.attempt.createdAt)
+        XCTAssertThrowsError(
+            try service.receivePairing(
+                try PairingRequest(
+                    attemptID: display.attempt.id,
+                    hostID: .switchinTosh,
+                    clientIdentity: client,
+                    code: "654321",
+                    clientPublicKey: key.publicKeyData
+                )
+            )
+        ) { error in
+            XCTAssertEqual((error as? CoreError)?.code, .invalidInput)
+        }
         _ = try service.receivePairing(try PairingRequest(attemptID: display.attempt.id, hostID: .switchinTosh, clientIdentity: client, code: display.shortCode, clientPublicKey: key.publicKeyData))
         XCTAssertEqual(service.state, .pairing)
         XCTAssertEqual(service.pendingPairing?.clientIdentity, client)

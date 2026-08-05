@@ -1,4 +1,5 @@
 import AppKit
+import CoreImage.CIFilterBuiltins
 import SwiftUI
 import SwitchinToshCore
 
@@ -226,6 +227,27 @@ struct F01ConnectionSettingsView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+
+                if let payload = try? PairingQRPayload(display: display) {
+                    HStack(alignment: .top, spacing: 18) {
+                        PairingQRCodeView(payload: payload)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Scan to pair")
+                                .font(.body.weight(.semibold))
+                            Text("The QR invitation contains this Mac, the one-time attempt, and the short-lived code. It expires with the code.")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Button("Copy Pairing Link") {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(payload.url.absoluteString, forType: .string)
+                                message = "Pairing link copied."
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
 
                 HStack(alignment: .center, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -737,5 +759,45 @@ private extension CapabilityAvailability {
         case .unsupported: return "Not implemented"
         case .permissionRequired: return "Permission required"
         }
+    }
+}
+
+private struct PairingQRCodeView: View {
+    let payload: PairingQRPayload
+
+    var body: some View {
+        Group {
+            if let image = makeImage() {
+                Image(nsImage: image)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(10)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .accessibilityLabel("QR code for pairing \(payload.hostIdentity.displayName)")
+            } else {
+                Image(systemName: "qrcode")
+                    .font(.system(size: 72, weight: .light))
+                    .foregroundStyle(.secondary)
+                    .frame(minWidth: 180, minHeight: 180)
+                    .accessibilityLabel("QR code unavailable")
+            }
+        }
+        .frame(minWidth: 180, idealWidth: 200, maxWidth: 220, minHeight: 180, idealHeight: 200, maxHeight: 220)
+    }
+
+    private func makeImage() -> NSImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(payload.url.absoluteString.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage else { return nil }
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: 8, y: 8))
+        guard let cgImage = CIContext().createCGImage(scaled, from: scaled.extent.integral) else {
+            return nil
+        }
+        return NSImage(
+            cgImage: cgImage,
+            size: NSSize(width: scaled.extent.width, height: scaled.extent.height)
+        )
     }
 }

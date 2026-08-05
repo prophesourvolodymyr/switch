@@ -12,7 +12,7 @@ final class ControlHostService: ObservableObject {
 
     let settingsBridge: SettingsStoreBridge
     let secretStore: SecretStore
-    let transportListener: TransportHost?
+    private(set) var transportListener: TransportHost?
     let clock: CoreClock
     let capabilityRegistry: CapabilityRegistry
     let pairingCoordinator: PairingCoordinator
@@ -21,6 +21,8 @@ final class ControlHostService: ObservableObject {
     let packageArtifactClient: PackageArtifactClient?
     private(set) var actionRouter: ActionRouter?
     let defaultControlAdapter: DefaultControlHostAdapter
+    private var remoteApprovalWaiters: [PairingAttemptID: CheckedContinuation<Bool, Never>] = [:]
+    private var remoteApprovalOutcomes: [PairingAttemptID: Bool] = [:]
     private var started = false
 
     var pairedDevices: [PairedDevice] { pairingCoordinator.pairedDevices }
@@ -71,12 +73,19 @@ final class ControlHostService: ObservableObject {
         ))
         self.defaultControlAdapter = defaultControlAdapter ?? DefaultControlHostAdapter(clock: clock)
         self.snapshot = nil
-        self.catalogResponse = nil
         self.actionRouter = nil
         self.actionRouter = ActionRouter(registry: self.capabilityRegistry, clock: clock) { [weak self] in
             self?.snapshot
         }
         registerDefaultAdapters()
+
+        if self.transportListener == nil {
+            self.transportListener = try? LocalNetworkHost(identity: identity) { [weak self] channel in
+                Task { @MainActor [weak self] in
+                    await self?.handleConnection(channel)
+                }
+            }
+        }
 
         refreshSnapshot()
     }
@@ -124,6 +133,11 @@ final class ControlHostService: ObservableObject {
         if let transportListener {
             Task { await transportListener.stop() }
         }
+        for continuation in remoteApprovalWaiters.values {
+            continuation.resume(returning: false)
+        }
+        remoteApprovalWaiters.removeAll()
+        remoteApprovalOutcomes.removeAll()
         pendingPairing = nil
         state = .unpaired
         refreshSnapshot()
@@ -138,7 +152,9 @@ final class ControlHostService: ObservableObject {
     }
     
     func cancelPairing() {
+        let attemptID = pairingCoordinator.pendingAttempt?.id
         pairingCoordinator.cancelPairing()
+        if let attemptID { resolveRemoteApproval(attemptID, approved: false) }
         pendingPairing = nil
         state = pairedDevices.isEmpty ? .unpaired : .connected
         refreshSnapshot()
@@ -154,6 +170,7 @@ final class ControlHostService: ObservableObject {
 
     func approve(_ attemptID: PairingAttemptID) async throws -> PairedDevice {
         let device = try await pairingCoordinator.approve(attemptID)
+        resolveRemoteApproval(attemptID, approved: true)
         pendingPairing = nil
         state = .connected
         refreshSnapshot()
@@ -162,6 +179,7 @@ final class ControlHostService: ObservableObject {
 
     func reject(_ attemptID: PairingAttemptID) throws {
         try pairingCoordinator.reject(attemptID)
+        resolveRemoteApproval(attemptID, approved: false)
         pendingPairing = nil
         state = pairedDevices.isEmpty ? .unpaired : .connected
         refreshSnapshot()
@@ -190,6 +208,214 @@ final class ControlHostService: ObservableObject {
         refreshSnapshot()
     }
 
+
+    private func makeEnvelope(_ payload: WirePayload, messageID: RequestID? = nil) throws -> MessageEnvelope {
+        let createdAt = clock.now()
+        return try MessageEnvelope(
+            messageID: messageID ?? (try RequestID(rawValue: UUID().uuidString.lowercased())),
+            protocolVersion: .initial,
+            kind: payload.kind,
+            createdAt: createdAt,
+            expiresAt: createdAt.adding(milliseconds: TransportPolicy.actionLifetimeMaximumMilliseconds),
+            payload: payload
+        )
+    }
+
+    private func handleConnection(_ channel: LocalNetworkChannel) async {
+        defer { Task { await channel.close() } }
+        do {
+            let negotiationEnvelope = try await channel.receive()
+            guard case .negotiation(let negotiation) = negotiationEnvelope.payload,
+                  negotiation.clientRange.negotiates(with: .initial) != nil else {
+                throw CoreError(code: .incompatibleVersion)
+            }
+            let hostNegotiation = ProtocolNegotiation(clientRange: negotiation.clientRange, hostRange: .initial)
+            try await channel.send(makeEnvelope(.negotiation(hostNegotiation), messageID: negotiationEnvelope.messageID))
+
+            let firstRequest = try await channel.receive()
+            switch firstRequest.payload {
+            case .pairingRequest(let request):
+                try await handlePairing(request, messageID: firstRequest.messageID, channel: channel)
+            case .authenticationRequest(let request):
+                try await handleReconnect(request, messageID: firstRequest.messageID, channel: channel)
+            default:
+                throw CoreError(code: .invalidInput)
+            }
+        } catch {
+            return
+        }
+    }
+
+    private func handlePairing(
+        _ request: PairingRequest,
+        messageID: RequestID,
+        channel: LocalNetworkChannel
+    ) async throws {
+        guard request.hostID == (try HostID(hostIdentity.id.rawValue)) else {
+            throw CoreError(code: .invalidInput)
+        }
+        let attempt = try receivePairing(request)
+        try await channel.send(makeEnvelope(.pairingResponse(attempt), messageID: messageID))
+
+        let decisionEnvelope = try await channel.receive()
+        guard case .pairingDecision(let decision) = decisionEnvelope.payload,
+              decision.attemptID == attempt.id else {
+            throw CoreError(code: .invalidInput)
+        }
+        if !decision.approved {
+            try? reject(attempt.id)
+            let rejected = try PairingAttempt(
+                id: attempt.id,
+                hostIdentity: attempt.hostIdentity,
+                createdAt: attempt.createdAt,
+                expiresAt: attempt.expiresAt,
+                status: .rejected,
+                codeDigest: attempt.codeDigest,
+                clientIdentity: attempt.clientIdentity
+            )
+            try await channel.send(makeEnvelope(.pairingResponse(rejected), messageID: decisionEnvelope.messageID))
+            return
+        }
+
+        guard await awaitRemotePairingApproval(attempt.id) else {
+            let rejected = try PairingAttempt(
+                id: attempt.id,
+                hostIdentity: attempt.hostIdentity,
+                createdAt: attempt.createdAt,
+                expiresAt: attempt.expiresAt,
+                status: .rejected,
+                codeDigest: attempt.codeDigest,
+                clientIdentity: attempt.clientIdentity
+            )
+            try await channel.send(makeEnvelope(.pairingResponse(rejected), messageID: decisionEnvelope.messageID))
+            return
+        }
+        let approved = try PairingAttempt(
+            id: attempt.id,
+            hostIdentity: attempt.hostIdentity,
+            createdAt: attempt.createdAt,
+            expiresAt: attempt.expiresAt,
+            status: .approved,
+            codeDigest: attempt.codeDigest,
+            clientIdentity: attempt.clientIdentity
+        )
+        try await channel.send(makeEnvelope(.pairingResponse(approved), messageID: decisionEnvelope.messageID))
+        try await finishAuthentication(clientPublicKey: request.clientPublicKey, channel: channel)
+    }
+
+    private func handleReconnect(
+        _ request: AuthenticationRequest,
+        messageID: RequestID,
+        channel: LocalNetworkChannel
+    ) async throws {
+        guard pairedIdentity(for: request.clientPublicKey) != nil else {
+            throw CoreError(code: .deniedPermission)
+        }
+        try await finishAuthentication(
+            clientPublicKey: request.clientPublicKey,
+            sessionID: request.sessionID,
+            messageID: messageID,
+            channel: channel
+        )
+    }
+
+    private func finishAuthentication(
+        clientPublicKey: Data,
+        sessionID: SessionID? = nil,
+        messageID: RequestID? = nil,
+        channel: LocalNetworkChannel
+    ) async throws {
+        let resolvedSessionID: SessionID
+        if let sessionID {
+            resolvedSessionID = sessionID
+        } else {
+            resolvedSessionID = try SessionID(rawValue: "session-\(UUID().uuidString.lowercased())")
+        }
+        let sessionID = resolvedSessionID
+        let hostKey = KeyAgreementIdentity()
+        let nonce = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
+        let challenge = try AuthenticationChallenge(
+            sessionID: sessionID,
+            nonce: nonce,
+            hostPublicKey: hostKey.publicKeyData
+        )
+        try await channel.send(makeEnvelope(.authenticationChallenge(challenge), messageID: messageID))
+        let responseEnvelope = try await channel.receive()
+        guard case .authenticationResponse(let response) = responseEnvelope.payload,
+              response.sessionID == sessionID else {
+            throw CoreError(code: .invalidInput)
+        }
+        let cipher = try hostKey.cipher(with: clientPublicKey)
+        guard try cipher.open(response.proof, associatedData: Self.authenticationAssociatedData) == nonce else {
+            throw CoreError(code: .deniedPermission)
+        }
+        let acknowledgement = try AuthenticationResponse(sessionID: sessionID, proof: Data("ok".utf8))
+        try await channel.send(makeEnvelope(.authenticationResponse(acknowledgement), messageID: responseEnvelope.messageID))
+        let readyEnvelope = try await channel.receive()
+        guard case .authenticationResponse(let ready) = readyEnvelope.payload,
+              ready.sessionID == sessionID,
+              ready.proof == Data("ready".utf8) else {
+            throw CoreError(code: .invalidInput)
+        }
+        channel.upgrade(to: cipher)
+        authenticate(sessionID: sessionID)
+        guard let snapshot else { throw CoreError(code: .disconnectedHost, retryable: true) }
+        try await channel.send(makeEnvelope(.snapshot(snapshot)))
+        try await runSession(channel)
+    }
+
+    private func runSession(_ channel: LocalNetworkChannel) async throws {
+        while true {
+            let envelope = try await channel.receive()
+            switch envelope.payload {
+            case .snapshotRequest:
+                guard let snapshot else { throw CoreError(code: .disconnectedHost, retryable: true) }
+                try await channel.send(makeEnvelope(.snapshot(snapshot), messageID: envelope.messageID))
+            case .actionRequest(let request):
+                authenticate(sessionID: request.sessionID)
+                guard let result = dispatch(request) else {
+                    throw CoreError(code: .disconnectedHost, retryable: true)
+                }
+                try await channel.send(makeEnvelope(.acknowledgement(result.acknowledgement), messageID: envelope.messageID))
+                try await channel.send(makeEnvelope(.actionResult(result.result), messageID: envelope.messageID))
+            case .revoke(let request):
+                try await revoke(deviceID: request.deviceID)
+                let acknowledgement = Acknowledgement(requestID: envelope.messageID, acceptedAt: clock.now())
+                try await channel.send(makeEnvelope(.acknowledgement(acknowledgement), messageID: envelope.messageID))
+                return
+            default:
+                throw CoreError(code: .invalidInput)
+            }
+        }
+    }
+
+    private static let authenticationAssociatedData = Data("switchintosh-auth-v1".utf8)
+
+    private func awaitRemotePairingApproval(_ attemptID: PairingAttemptID) async -> Bool {
+        if let outcome = remoteApprovalOutcomes.removeValue(forKey: attemptID) {
+            return outcome
+        }
+        return await withCheckedContinuation { continuation in
+            remoteApprovalWaiters[attemptID] = continuation
+        }
+    }
+
+    private func resolveRemoteApproval(_ attemptID: PairingAttemptID, approved: Bool) {
+        if let continuation = remoteApprovalWaiters.removeValue(forKey: attemptID) {
+            continuation.resume(returning: approved)
+        } else {
+            remoteApprovalOutcomes[attemptID] = approved
+        }
+    }
+
+    func pairedIdentity(for publicKey: Data) -> DeviceIdentity? {
+        pairedDevices.first { device in
+            guard let storedKey = try? secretStore.read(account: SettingsStoreBridge.deviceAccount(device.identity.id)) else {
+                return false
+            }
+            return storedKey == publicKey
+        }?.identity
+    }
     func authenticate(sessionID: SessionID) {
         actionRouter?.authenticate(sessionID: sessionID)
     }
@@ -274,6 +500,11 @@ final class ControlHostService: ObservableObject {
         let result = try settingsBridge.reset(.entireF01Store)
         try packageLifecycleManager.resetMarketplace()
         try pairingCoordinator.resetAll()
+        for continuation in remoteApprovalWaiters.values {
+            continuation.resume(returning: false)
+        }
+        remoteApprovalWaiters.removeAll()
+        remoteApprovalOutcomes.removeAll()
         state = .unpaired
         pendingPairing = nil
         refreshSnapshot()
