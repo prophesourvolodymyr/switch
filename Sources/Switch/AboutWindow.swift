@@ -8,7 +8,7 @@ final class AboutWindow {
     private init() {}
 
     func show() {
-        // Stays .accessory, same reason as SettingsWindow.
+        // Keep the host app visible in ⌘Tab even when this auxiliary window closes.
         if let existing = window {
             NSApp.activate()
             existing.makeKeyAndOrderFront(nil)
@@ -37,11 +37,6 @@ final class AboutWindow {
 
     func handleClose() {
         window = nil
-        if !SettingsWindow.shared.isVisible {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                NSApp.setActivationPolicy(.accessory)
-            }
-        }
     }
 }
 

@@ -330,8 +330,7 @@ extension AppDelegate: SPUStandardUserDriverDelegate {
     }
 
     func standardUserDriverWillFinishUpdateSession() {
-        let settingsOpen = MainActor.assumeIsolated { SettingsWindow.shared.isVisible }
-        if !settingsOpen { NSApp.setActivationPolicy(.accessory) }
+        NSApp.setActivationPolicy(.regular)
     }
 }
 #endif

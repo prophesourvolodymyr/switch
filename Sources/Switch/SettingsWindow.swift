@@ -1,22 +1,18 @@
 import AppKit
 import SwiftUI
 
-/// Settings window host. Close demotes in case Sparkle promoted to .regular.
+/// Settings window host. The host app remains a regular macOS app so it stays visible in ⌘Tab.
 @MainActor
 final class SettingsWindow {
     static let shared = SettingsWindow()
 
     private var window: NSWindow?
-    private var demoteWork: DispatchWorkItem?
 
     var isVisible: Bool { window?.isVisible == true }
 
     private init() {}
 
     func show(hostService: ControlHostService? = nil) {
-        demoteWork?.cancel()
-        demoteWork = nil
-        // Stays .accessory: an inactive .regular app's activate() calls are ignored, breaking switching.
 
         if let existing = window {
             NSApp.activate()
@@ -48,12 +44,6 @@ final class SettingsWindow {
 
     func handleClose() {
         window = nil
-        demoteWork?.cancel()
-        let work = DispatchWorkItem {
-            NSApp.setActivationPolicy(.accessory)
-        }
-        demoteWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
     }
 }
 
