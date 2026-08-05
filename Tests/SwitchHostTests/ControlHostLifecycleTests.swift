@@ -196,6 +196,58 @@ final class ControlHostLifecycleTests: XCTestCase {
             )
         )
     }
+    func testDefaultControlWorkspaceActionConfirmsResultAndRejectsBoundary() throws {
+        let clock = FixedClock(Timestamp(millisecondsSince1970: 1_700_000_000_000))
+        let workspace = FixtureWorkspaceControlAdapter()
+        let adapter = DefaultControlHostAdapter(
+            workspace: workspace,
+            media: UnsupportedMediaControlAdapter(),
+            clock: clock
+        )
+
+        let action = try DefaultControlAction(name: .nextWorkspace)
+        let result = try adapter.perform(action)
+
+        XCTAssertEqual(result.action, .nextWorkspace)
+        XCTAssertEqual(result.state.workspace.activeIndex, 1)
+        XCTAssertEqual(result.state.workspace.canMoveNext, false)
+        XCTAssertThrowsError(try adapter.perform(action)) { error in
+            XCTAssertEqual((error as? CoreError)?.code, .boundaryReached)
+        }
+        XCTAssertEqual(adapter.state.workspace.activeIndex, 1)
+    }
+
+}
+
+@MainActor
+private final class FixtureWorkspaceControlAdapter: WorkspaceControlAdapter {
+    private(set) var state = try! WorkspaceState(
+        activeIndex: 0,
+        count: 2,
+        label: "Desktop 1",
+        canMovePrevious: false,
+        canMoveNext: true,
+        availability: .available
+    )
+
+    func currentState() -> WorkspaceState {
+        state
+    }
+
+    func move(previous: Bool) throws -> WorkspaceState {
+        guard !previous, state.activeIndex == 0 else {
+            throw CoreError(code: .boundaryReached)
+        }
+        state = try WorkspaceState(
+            activeIndex: 1,
+            count: 2,
+            label: "Desktop 2",
+            canMovePrevious: true,
+            canMoveNext: false,
+            availability: .available
+        )
+        return state
+    }
 }
 
 private struct FixtureCatalogClient: MarketplaceCatalogClient {
