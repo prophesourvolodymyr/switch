@@ -36,16 +36,57 @@ final class SettingsStoreBridge {
         } else {
             launchAtLogin = false
         }
+        let stored = storedHostSettings()
         return (try? HostSettings(
             launchAtLogin: launchAtLogin,
-            localDiscoveryEnabled: true,
-            connectionPolicy: .localOnly,
+            localDiscoveryEnabled: stored?.localDiscoveryEnabled ?? true,
+            connectionPolicy: stored?.connectionPolicy ?? .localOnly,
             accessibilityGranted: permissionModel?.accessibility ?? AXIsProcessTrusted(),
-            screenCaptureGranted: permissionModel?.screenCapture ?? CGPreflightScreenCaptureAccess()
+            screenCaptureGranted: permissionModel?.screenCapture ?? CGPreflightScreenCaptureAccess(),
+            defaultControl: stored?.defaultControl ?? .defaults
         )) ?? .defaults
     }
 
     func remoteSettings() -> RemoteSettings { .defaults }
+
+    func storedDefaultControlSettings() -> DefaultControlSettings? {
+        guard let settings = storedHostSettings(),
+              settings.defaultControl.schemaVersion == DefaultControlSettings.currentSchemaVersion else {
+            return nil
+        }
+        return settings.defaultControl
+    }
+
+    func defaultControlSettings() -> DefaultControlSettings {
+        storedDefaultControlSettings() ?? .defaults
+    }
+
+    func writeDefaultControlSettings(_ settings: DefaultControlSettings) throws {
+        let host = hostSettings()
+        let updated = try HostSettings(
+            schemaVersion: HostSettings.currentSchemaVersion,
+            launchAtLogin: host.launchAtLogin,
+            localDiscoveryEnabled: host.localDiscoveryEnabled,
+            connectionPolicy: host.connectionPolicy,
+            accessibilityGranted: host.accessibilityGranted,
+            screenCaptureGranted: host.screenCaptureGranted,
+            defaultControl: settings
+        )
+        let values = try CanonicalJSONDecoder().decode(JSONValue.self, from: canonicalBytes(updated))
+        try store.write(try SettingsDocument(
+            namespace: .host,
+            schemaVersion: HostSettings.currentSchemaVersion,
+            values: values
+        ))
+    }
+
+    private func storedHostSettings() -> HostSettings? {
+        guard let document = try? store.read(namespace: .host),
+              document.schemaVersion <= HostSettings.currentSchemaVersion else {
+            return nil
+        }
+        return try? CanonicalJSONDecoder().decode(HostSettings.self, from: canonicalBytes(document.values))
+    }
 
     func hostDocument(permissionModel: PermissionStatusModel? = nil) -> SettingsDocument {
         let settings = hostSettings(permissionModel: permissionModel)

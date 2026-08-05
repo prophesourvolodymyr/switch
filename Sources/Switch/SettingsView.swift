@@ -346,6 +346,27 @@ struct SettingsView: View {
                                 .tint(prefs.accent.color)
                         }
                         Divider().opacity(0.4)
+                        row(title: "Workspace swipe gesture",
+                            detail: "Allow the connected iPhone to switch Mac Spaces with a two-finger swipe.") {
+                            Toggle("", isOn: $prefs.workspaceGesturesEnabled)
+                                .labelsHidden().toggleStyle(.switch)
+                                .tint(prefs.accent.color)
+                        }
+                        Divider().opacity(0.4)
+                        row(title: "Installed-app swipe gesture",
+                            detail: "Allow the connected iPhone to move between installed control apps with a four-finger swipe.") {
+                            Toggle("", isOn: $prefs.installedControlAppGesturesEnabled)
+                                .labelsHidden().toggleStyle(.switch)
+                                .tint(prefs.accent.color)
+                        }
+                        Divider().opacity(0.4)
+                        row(title: "Remote haptics",
+                            detail: "Allow the iPhone to provide bounded feedback for accepted remote actions and gesture boundaries.") {
+                            Toggle("", isOn: $prefs.hapticsEnabled)
+                                .labelsHidden().toggleStyle(.switch)
+                                .tint(prefs.accent.color)
+                        }
+                        Divider().opacity(0.4)
                         row(title: "Hide menu bar icon",
                             detail: "Keep Switch off the menu bar. Open Settings by pressing comma while the picker is open.") {
                             Toggle("", isOn: $prefs.hideMenuBarIcon)

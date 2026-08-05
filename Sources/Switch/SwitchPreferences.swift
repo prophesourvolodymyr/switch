@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import Combine
+import SwitchinToshCore
 
 @MainActor
 final class SwitchPreferences: ObservableObject {
@@ -77,7 +78,10 @@ final class SwitchPreferences: ObservableObject {
     }
 
     @Published var showCrossSpace: Bool {
-        didSet { UserDefaults.standard.set(showCrossSpace, forKey: crossSpaceKey) }
+        didSet {
+            UserDefaults.standard.set(showCrossSpace, forKey: crossSpaceKey)
+            persistDefaultControlSettings()
+        }
     }
 
     @Published var stickyMode: Bool {
@@ -89,7 +93,31 @@ final class SwitchPreferences: ObservableObject {
     }
 
     @Published var disableAnimations: Bool {
-        didSet { UserDefaults.standard.set(disableAnimations, forKey: disableAnimationsKey) }
+        didSet {
+            UserDefaults.standard.set(disableAnimations, forKey: disableAnimationsKey)
+            persistDefaultControlSettings()
+        }
+    }
+
+    @Published var workspaceGesturesEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(workspaceGesturesEnabled, forKey: workspaceGesturesKey)
+            persistDefaultControlSettings()
+        }
+    }
+
+    @Published var installedControlAppGesturesEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(installedControlAppGesturesEnabled, forKey: installedControlAppGesturesKey)
+            persistDefaultControlSettings()
+        }
+    }
+
+    @Published var hapticsEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(hapticsEnabled, forKey: hapticsEnabledKey)
+            persistDefaultControlSettings()
+        }
     }
 
     @Published var verticalList: Bool {
@@ -105,7 +133,10 @@ final class SwitchPreferences: ObservableObject {
     }
 
     @Published var staticOrder: Bool {
-        didSet { UserDefaults.standard.set(staticOrder, forKey: SwitchPreferences.staticOrderKey) }
+        didSet {
+            UserDefaults.standard.set(staticOrder, forKey: SwitchPreferences.staticOrderKey)
+            persistDefaultControlSettings()
+        }
     }
 
     @Published var appOrder: [String] {
@@ -113,7 +144,10 @@ final class SwitchPreferences: ObservableObject {
     }
 
     @Published var includeWindowlessApps: Bool {
-        didSet { UserDefaults.standard.set(includeWindowlessApps, forKey: SwitchPreferences.includeWindowlessKey) }
+        didSet {
+            UserDefaults.standard.set(includeWindowlessApps, forKey: SwitchPreferences.includeWindowlessKey)
+            persistDefaultControlSettings()
+        }
     }
 
     @Published var hideMenuBarIcon: Bool {
@@ -121,7 +155,10 @@ final class SwitchPreferences: ObservableObject {
     }
 
     @Published var showThumbnails: Bool {
-        didSet { UserDefaults.standard.set(showThumbnails, forKey: SwitchPreferences.showThumbnailsKey) }
+        didSet {
+            UserDefaults.standard.set(showThumbnails, forKey: SwitchPreferences.showThumbnailsKey)
+            persistDefaultControlSettings()
+        }
     }
 
     @Published var showStoplights: Bool {
@@ -173,17 +210,24 @@ final class SwitchPreferences: ObservableObject {
     }
 
     @Published var hideMinimizedWindows: Bool {
-        didSet { UserDefaults.standard.set(hideMinimizedWindows, forKey: SwitchPreferences.hideMinimizedWindowsKey) }
+        didSet {
+            UserDefaults.standard.set(hideMinimizedWindows, forKey: SwitchPreferences.hideMinimizedWindowsKey)
+            persistDefaultControlSettings()
+        }
     }
 
     @Published var showNumberKeyHints: Bool {
         didSet { UserDefaults.standard.set(showNumberKeyHints, forKey: SwitchPreferences.showNumberKeyHintsKey) }
     }
+    private let f01Settings: SettingsStoreBridge
 
     private let accentKey = "switch.accent"
     private let backgroundBlurKey = "switch.backgroundBlur"
     private let showTitleFirstKey = "switch.showTitleFirst"
     private let crossSpaceKey = "switch.showCrossSpace"
+    private let workspaceGesturesKey = "switch.workspaceGesturesEnabled"
+    private let installedControlAppGesturesKey = "switch.installedControlAppGesturesEnabled"
+    private let hapticsEnabledKey = "switch.hapticsEnabled"
     nonisolated static let stickyModeKey = "switch.stickyMode"
     nonisolated static let disableMouseKey = "switch.disableMouse"
     private let disableAnimationsKey = "switch.disableAnimations"
@@ -210,22 +254,49 @@ final class SwitchPreferences: ObservableObject {
     nonisolated static let hideMinimizedWindowsKey = "switch.hideMinimizedWindows"
     nonisolated static let showNumberKeyHintsKey = "switch.showNumberKeyHints"
 
+    private func currentDefaultControlSettings() -> DefaultControlSettings {
+        (try? DefaultControlSettings(
+            workspaceGesturesEnabled: workspaceGesturesEnabled,
+            installedControlAppGesturesEnabled: installedControlAppGesturesEnabled,
+            hapticsEnabled: hapticsEnabled,
+            showThumbnails: showThumbnails,
+            ordering: staticOrder ? .staticOrder : .mostRecentlyUsed,
+            visibility: DefaultControlVisibility(
+                showCrossWorkspace: showCrossSpace,
+                includeWindowlessApps: includeWindowlessApps,
+                hideMinimizedWindows: hideMinimizedWindows
+            ),
+            reducedMotion: disableAnimations
+        )) ?? .defaults
+    }
+
+    private func persistDefaultControlSettings() {
+        try? f01Settings.writeDefaultControlSettings(currentDefaultControlSettings())
+    }
+
     private init() {
+        f01Settings = SettingsStoreBridge()
+        let persisted = f01Settings.storedDefaultControlSettings()
+
         accent = AccentChoice(rawValue: UserDefaults.standard.string(forKey: accentKey) ?? "") ?? .system
         backgroundBlur = BackgroundBlur(rawValue: UserDefaults.standard.string(forKey: backgroundBlurKey) ?? "") ?? .light
         showTitleFirst = UserDefaults.standard.bool(forKey: showTitleFirstKey)
-        showCrossSpace = (UserDefaults.standard.object(forKey: crossSpaceKey) as? Bool) ?? true
+        showCrossSpace = (UserDefaults.standard.object(forKey: crossSpaceKey) as? Bool) ?? persisted?.visibility.showCrossWorkspace ?? true
         stickyMode = UserDefaults.standard.bool(forKey: SwitchPreferences.stickyModeKey)
         disableMouse = UserDefaults.standard.bool(forKey: SwitchPreferences.disableMouseKey)
-        disableAnimations = UserDefaults.standard.bool(forKey: disableAnimationsKey)
+        disableAnimations = (UserDefaults.standard.object(forKey: disableAnimationsKey) as? Bool) ?? persisted?.reducedMotion ?? false
+        workspaceGesturesEnabled = (UserDefaults.standard.object(forKey: workspaceGesturesKey) as? Bool) ?? persisted?.workspaceGesturesEnabled ?? true
+        installedControlAppGesturesEnabled = (UserDefaults.standard.object(forKey: installedControlAppGesturesKey) as? Bool) ?? persisted?.installedControlAppGesturesEnabled ?? true
+        hapticsEnabled = (UserDefaults.standard.object(forKey: hapticsEnabledKey) as? Bool) ?? persisted?.hapticsEnabled ?? true
         verticalList = UserDefaults.standard.bool(forKey: SwitchPreferences.verticalListKey)
         blacklist = Set(UserDefaults.standard.stringArray(forKey: SwitchPreferences.blacklistKey) ?? [])
         mruMixSpaces = (UserDefaults.standard.object(forKey: "switch.mruMixSpaces") as? Bool) ?? true
-        staticOrder = UserDefaults.standard.bool(forKey: SwitchPreferences.staticOrderKey)
+        staticOrder = (UserDefaults.standard.object(forKey: SwitchPreferences.staticOrderKey) as? Bool)
+            ?? (persisted?.ordering == .staticOrder)
         appOrder = UserDefaults.standard.stringArray(forKey: SwitchPreferences.appOrderKey) ?? []
-        includeWindowlessApps = UserDefaults.standard.bool(forKey: SwitchPreferences.includeWindowlessKey)
+        includeWindowlessApps = (UserDefaults.standard.object(forKey: SwitchPreferences.includeWindowlessKey) as? Bool) ?? persisted?.visibility.includeWindowlessApps ?? false
         hideMenuBarIcon = UserDefaults.standard.bool(forKey: SwitchPreferences.hideMenuBarIconKey)
-        showThumbnails = (UserDefaults.standard.object(forKey: SwitchPreferences.showThumbnailsKey) as? Bool) ?? true
+        showThumbnails = (UserDefaults.standard.object(forKey: SwitchPreferences.showThumbnailsKey) as? Bool) ?? persisted?.showThumbnails ?? true
         showStoplights = (UserDefaults.standard.object(forKey: SwitchPreferences.showStoplightsKey) as? Bool) ?? true
         verticalShowStoplights = (UserDefaults.standard.object(forKey: SwitchPreferences.verticalShowStoplightsKey) as? Bool) ?? true
         verticalShowPreview = (UserDefaults.standard.object(forKey: SwitchPreferences.verticalShowPreviewKey) as? Bool) ?? true
@@ -238,7 +309,11 @@ final class SwitchPreferences: ObservableObject {
         pinnedBundleIDs = Set(UserDefaults.standard.stringArray(forKey: SwitchPreferences.pinnedBundleIDsKey) ?? [])
         pickerActivationDelay = (UserDefaults.standard.object(forKey: SwitchPreferences.pickerActivationDelayKey) as? Double) ?? Self.defaultPickerActivationDelay
         shiftTapReverses = UserDefaults.standard.bool(forKey: SwitchPreferences.shiftTapReversesKey)
-        hideMinimizedWindows = UserDefaults.standard.bool(forKey: SwitchPreferences.hideMinimizedWindowsKey)
+        hideMinimizedWindows = (UserDefaults.standard.object(forKey: SwitchPreferences.hideMinimizedWindowsKey) as? Bool) ?? persisted?.visibility.hideMinimizedWindows ?? false
         showNumberKeyHints = UserDefaults.standard.bool(forKey: SwitchPreferences.showNumberKeyHintsKey)
+
+        if persisted == nil {
+            persistDefaultControlSettings()
+        }
     }
 }
