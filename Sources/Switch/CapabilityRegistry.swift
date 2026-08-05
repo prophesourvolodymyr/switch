@@ -1,10 +1,11 @@
+import AppKit
 import Foundation
 import SwitchinToshCore
 
 @MainActor
 final class CapabilityRegistry: ObservableObject {
     private(set) var capabilities: [CapabilityID: Capability]
-    private var fixtureAdapters: [CapabilityID: @Sendable (String, JSONValue) throws -> JSONValue] = [:]
+    private var adapters: [CapabilityID: @Sendable (String, JSONValue) throws -> JSONValue] = [:]
     private var permissionGrants: [PermissionID: PermissionGrantState] = [:]
 
     init() {
@@ -26,8 +27,55 @@ final class CapabilityRegistry: ObservableObject {
 
     func setPermission(_ permissionID: PermissionID, state: PermissionGrantState) {
         permissionGrants[permissionID] = state
+        refreshAvailability(for: permissionID)
+    }
+
+    func refreshSystemPermissions() {
+        setPermission(.accessibility, state: AXIsProcessTrusted() ? .granted : .denied)
+        setPermission(.screenCapture, state: CGPreflightScreenCaptureAccess() ? .granted : .denied)
+    }
+
+    func registerAdapter(
+        for capabilityID: CapabilityID,
+        makesAvailable: Bool = false,
+        adapter: @escaping @Sendable (String, JSONValue) throws -> JSONValue
+    ) {
+        adapters[capabilityID] = adapter
+        guard makesAvailable, let capability = capabilities[capabilityID] else { return }
+        capabilities[capabilityID] = try? Capability(
+            id: capability.id,
+            title: capability.title,
+            explanation: capability.explanation,
+            risk: capability.risk,
+            permissionID: capability.permissionID,
+            supportedActions: capability.supportedActions,
+            availability: .available
+        )
+    }
+
+    func registerFixtureAdapter(
+        for capabilityID: CapabilityID,
+        adapter: @escaping @Sendable (String, JSONValue) throws -> JSONValue
+    ) {
+        registerAdapter(for: capabilityID, makesAvailable: true, adapter: adapter)
+    }
+
+    func performAction(capabilityID: CapabilityID, actionName: String, input: JSONValue) throws -> JSONValue {
+        guard let adapter = adapters[capabilityID] else { throw CoreError(code: .unavailableCapability) }
+        return try adapter(actionName, input)
+    }
+
+    func performFixtureAction(capabilityID: CapabilityID, actionName: String, input: JSONValue) throws -> JSONValue {
+        try performAction(capabilityID: capabilityID, actionName: actionName, input: input)
+    }
+
+    func permissionState(_ permissionID: PermissionID) -> PermissionGrantState {
+        permissionGrants[permissionID] ?? .notRequested
+    }
+
+    private func refreshAvailability(for permissionID: PermissionID) {
         for (id, capability) in capabilities where capability.permissionID == permissionID {
-            let availability: CapabilityAvailability = state == .granted ? .available : .permissionRequired
+            let availability: CapabilityAvailability = permissionState(permissionID) == .granted ? .available : .permissionRequired
             capabilities[id] = try? Capability(
                 id: capability.id,
                 title: capability.title,
@@ -40,38 +88,12 @@ final class CapabilityRegistry: ObservableObject {
         }
     }
 
-    func registerFixtureAdapter(
-        for capabilityID: CapabilityID,
-        adapter: @escaping @Sendable (String, JSONValue) throws -> JSONValue
-    ) {
-        fixtureAdapters[capabilityID] = adapter
-        guard let capability = capabilities[capabilityID] else { return }
-        capabilities[capabilityID] = try? Capability(
-            id: capability.id,
-            title: capability.title,
-            explanation: capability.explanation,
-            risk: capability.risk,
-            permissionID: capability.permissionID,
-            supportedActions: capability.supportedActions,
-            availability: .available
-        )
-    }
-
-    func performFixtureAction(capabilityID: CapabilityID, actionName: String, input: JSONValue) throws -> JSONValue {
-        guard let adapter = fixtureAdapters[capabilityID] else { throw CoreError(code: .unavailableCapability) }
-        return try adapter(actionName, input)
-    }
-
-    func permissionState(_ permissionID: PermissionID) -> PermissionGrantState {
-        permissionGrants[permissionID] ?? .notRequested
-    }
-
     private func registerDefaults() {
         let definitions: [(CapabilityID, String, String, CapabilityRisk, PermissionID?, [String], CapabilityAvailability)] = [
-            (.windows, "Windows", "Inspect and focus approved Mac windows.", .high, .accessibility, ["focus", "close", "hide"], .permissionRequired),
-            (.apps, "Apps", "Launch and focus approved Mac apps.", .medium, .accessibility, ["launch", "focus"], .permissionRequired),
-            (.workspaces, "Workspaces", "Switch between Mac workspaces.", .medium, .accessibility, ["next", "previous"], .permissionRequired),
-            (.media, "Media", "Control supported media sessions.", .low, nil, ["playPause", "next", "previous"], .unsupported),
+            (.windows, "Windows", "Inspect and focus approved Mac windows.", .high, .accessibility, ["focus", "close", "hide", DefaultControlActionName.focusWindow.rawValue, DefaultControlActionName.activateBrowserTab.rawValue], .permissionRequired),
+            (.apps, "Apps", "Launch and focus approved Mac apps.", .medium, .accessibility, ["launch", "focus", DefaultControlActionName.activateApp.rawValue], .permissionRequired),
+            (.workspaces, "Workspaces", "Switch between Mac workspaces.", .medium, .accessibility, ["next", "previous", DefaultControlActionName.nextWorkspace.rawValue, DefaultControlActionName.previousWorkspace.rawValue], .permissionRequired),
+            (.media, "Media", "Control supported media sessions.", .low, nil, ["playPause", "next", "previous", DefaultControlActionName.playPause.rawValue, DefaultControlActionName.previousTrack.rawValue, DefaultControlActionName.nextTrack.rawValue, DefaultControlActionName.adjustPlayer.rawValue], .unsupported),
             (.websites, "Websites", "Open approved websites.", .medium, nil, ["open"], .unsupported),
             (.terminalSessions, "Terminal sessions", "Connect to approved terminal sessions.", .sensitive, .terminal, ["list", "focus"], .unsupported),
             (.aiSessions, "AI sessions", "Connect to approved AI sessions.", .sensitive, .terminal, ["list", "focus"], .unsupported),

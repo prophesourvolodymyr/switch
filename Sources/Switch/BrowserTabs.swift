@@ -32,7 +32,7 @@ enum BrowserTabs {
     static func snapshot() -> [BrowserTab] {
         browsers.flatMap { browser in
             guard !NSRunningApplication.runningApplications(withBundleIdentifier: browser.bundleID).isEmpty else { return [BrowserTab]() }
-            return run(script: browser.script).compactMap { line in
+            return (run(script: browser.script) ?? []).compactMap { line in
                 let fields = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
                 guard fields.count >= 4,
                       let windowIndex = Int(fields[0]),
@@ -43,15 +43,16 @@ enum BrowserTabs {
         }
     }
 
-    static func activate(_ tab: BrowserTab) {
-        guard let browser = browsers.first(where: { $0.bundleID == tab.bundleID }) else { return }
-        _ = run(script: """
+    @discardableResult
+    static func activate(_ tab: BrowserTab) -> Bool {
+        guard let browser = browsers.first(where: { $0.bundleID == tab.bundleID }) else { return false }
+        return run(script: """
         tell application "\(browser.processName)"
             activate
             set active tab index of window \(tab.windowIndex) to \(tab.tabIndex)
             set index of window \(tab.windowIndex) to 1
         end tell
-        """)
+        """) != nil
     }
 
     private static let safariScript = """
@@ -82,7 +83,7 @@ enum BrowserTabs {
         """
     }
 
-    private static func run(script: String) -> [String] {
+    private static func run(script: String) -> [String]? {
         let process = Process()
         let output = Pipe()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
@@ -92,11 +93,11 @@ enum BrowserTabs {
         do {
             try process.run()
             process.waitUntilExit()
-            guard process.terminationStatus == 0 else { return [] }
+            guard process.terminationStatus == 0 else { return nil }
             let text = String(data: output.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
             return text.split(whereSeparator: \.isNewline).map(String.init)
         } catch {
-            return []
+            return nil
         }
     }
 }

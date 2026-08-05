@@ -8,18 +8,12 @@ private func axWindowID(_ element: AXUIElement) -> CGWindowID? {
 }
 
 enum WindowFocuser {
-    static func focus(_ window: WindowInfo) {
+    @discardableResult
+    static func focus(_ window: WindowInfo) -> Bool {
         if window.isWindowless {
             let app = NSRunningApplication(processIdentifier: window.pid)
             if app?.isHidden == true { app?.unhide() }
-            if let url = app?.bundleURL {
-                let config = NSWorkspace.OpenConfiguration()
-                config.activates = true
-                NSWorkspace.shared.openApplication(at: url, configuration: config, completionHandler: nil)
-            } else {
-                app?.activate(options: [])
-            }
-            return
+            return app?.activate(options: []) ?? false
         }
         // "Bring the window here" only between desktop Spaces. Fullscreen
         // windows own their Space and can't be moved into another one, and
@@ -55,16 +49,17 @@ enum WindowFocuser {
         // No usable element (Chromium hiding off-Space windows + cold cache, or
         // a stale cached handle): let the app focus it via its own Window menu.
         if !raised && window.isCrossSpace {
-            focusViaWindowMenu(window)
+            raised = focusViaWindowMenu(window)
         }
 
         // When Switch itself is the active app (owns a key Settings/About window while
-        // staying .accessory), macOS 26 cooperative activation can ignore an activate()
-        // from the active app; yield first so the target actually comes forward.
+        // staying .accessory), macOS 26 cooperative activation can ignore an
+        // activate() from the active app; yield first so the target actually comes forward.
         if let app, NSApp.isActive { NSApp.yieldActivation(to: app) }
-        app?.activate(options: [])
+        let activated = app?.activate(options: []) ?? false
 
         WindowMRU.touch(window.id)
+        return raised || activated
     }
 
     /// Last-resort cross-Space focus: press the app's Window-menu item whose

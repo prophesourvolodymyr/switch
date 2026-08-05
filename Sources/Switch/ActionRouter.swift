@@ -85,7 +85,7 @@ final class ActionRouter {
             return failure(request, code: .deniedPermission, at: timestamp)
         }
         do {
-            let value = try registry.performFixtureAction(capabilityID: request.capabilityID, actionName: request.actionName, input: request.input)
+            let value = try registry.performAction(capabilityID: request.capabilityID, actionName: request.actionName, input: request.input)
             return ActionResult(requestID: request.requestID, outcome: .success(value), completedAt: timestamp)
         } catch let error as CoreError {
             return ActionResult(requestID: request.requestID, outcome: .failure(error), completedAt: timestamp)

@@ -20,6 +20,7 @@ final class ControlHostService: ObservableObject {
     let marketplaceCatalogClient: MarketplaceCatalogClient?
     let packageArtifactClient: PackageArtifactClient?
     private(set) var actionRouter: ActionRouter?
+    let defaultControlAdapter: DefaultControlHostAdapter
     private var started = false
 
     var pairedDevices: [PairedDevice] { pairingCoordinator.pairedDevices }
@@ -33,7 +34,8 @@ final class ControlHostService: ObservableObject {
         hostIdentity: DeviceIdentity? = nil,
         packageLifecycleManager: PackageLifecycleManager? = nil,
         marketplaceCatalogClient: MarketplaceCatalogClient? = nil,
-        packageArtifactClient: PackageArtifactClient? = nil
+        packageArtifactClient: PackageArtifactClient? = nil,
+        defaultControlAdapter: DefaultControlHostAdapter? = nil
     ) {
         self.secretStore = secretStore
         self.settingsBridge = settingsBridge ?? SettingsStoreBridge(secrets: secretStore)
@@ -67,21 +69,45 @@ final class ControlHostService: ObservableObject {
             compatibility: compatibility,
             clock: clock
         ))
+        self.defaultControlAdapter = defaultControlAdapter ?? DefaultControlHostAdapter(clock: clock)
         self.snapshot = nil
         self.catalogResponse = nil
         self.actionRouter = nil
         self.actionRouter = ActionRouter(registry: self.capabilityRegistry, clock: clock) { [weak self] in
             self?.snapshot
         }
+        registerDefaultAdapters()
+
         refreshSnapshot()
+    }
+
+    private func registerDefaultAdapters() {
+        let handler: @Sendable (String, JSONValue) throws -> JSONValue = { [adapter = self.defaultControlAdapter] actionName, input in
+            try MainActor.assumeIsolated {
+                guard let name = DefaultControlActionName(rawValue: actionName) else {
+                    throw CoreError(code: .invalidInput)
+                }
+                let action = try DefaultControlAction(input: input)
+                guard action.name == name else { throw CoreError(code: .invalidInput) }
+                return try adapter.perform(action).value()
+            }
+        }
+        capabilityRegistry.registerAdapter(for: .windows, adapter: handler)
+        capabilityRegistry.registerAdapter(for: .apps, adapter: handler)
+        capabilityRegistry.registerAdapter(for: .workspaces, adapter: handler)
+        capabilityRegistry.registerAdapter(for: .media, adapter: handler)
     }
 
     func start() {
         guard !started else { return }
         started = true
         state = .unpaired
+        capabilityRegistry.refreshSystemPermissions()
         settingsBridge.writeHostDocument()
         refreshSnapshot()
+        defaultControlAdapter.refresh { [weak self] in
+            self?.refreshSnapshot()
+        }
         guard let transportListener else { return }
         Task { @MainActor [weak self] in
             do {
@@ -129,7 +155,7 @@ final class ControlHostService: ObservableObject {
     func approve(_ attemptID: PairingAttemptID) async throws -> PairedDevice {
         let device = try await pairingCoordinator.approve(attemptID)
         pendingPairing = nil
-        state = .pairing
+        state = .connected
         refreshSnapshot()
         return device
     }
@@ -150,6 +176,9 @@ final class ControlHostService: ObservableObject {
 
     func setPermission(_ permissionID: PermissionID, state: PermissionGrantState) {
         capabilityRegistry.setPermission(permissionID, state: state)
+        defaultControlAdapter.refresh { [weak self] in
+            self?.refreshSnapshot()
+        }
         refreshSnapshot()
     }
 
@@ -166,7 +195,9 @@ final class ControlHostService: ObservableObject {
     }
 
     func dispatch(_ request: ActionRequest) -> ActionRouter.DispatchResult? {
-        actionRouter?.dispatch(request)
+        guard let result = actionRouter?.dispatch(request) else { return nil }
+        refreshSnapshot()
+        return result
     }
  
     var installedControlApps: [InstalledControlApp] {
@@ -258,7 +289,8 @@ final class ControlHostService: ObservableObject {
             permissions: capabilityRegistry.allPermissionGrants(),
             installedControlApps: packageLifecycleManager.allInstalled(),
             settingsVersion: 1,
-            lastEventSequence: 0
+            lastEventSequence: 0,
+            defaultControlState: defaultControlAdapter.state
         )
     }
 }
