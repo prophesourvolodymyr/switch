@@ -3,8 +3,12 @@ import AppKit
 @MainActor
 final class StatusBarController {
     private var item: NSStatusItem
+    private let showSwitcher: () -> Void
+    private let showSettings: () -> Void
 
-    init() {
+    init(showSwitcher: @escaping () -> Void, showSettings: @escaping () -> Void) {
+        self.showSwitcher = showSwitcher
+        self.showSettings = showSettings
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         configure(item)
         item.isVisible = !SwitchPreferences.shared.hideMenuBarIcon
@@ -25,13 +29,17 @@ final class StatusBarController {
 
         menu.addItem(.separator())
 
-        let about = NSMenuItem(title: "About SwitchinTosh", action: #selector(openAbout), keyEquivalent: "")
-        about.target = self
-        menu.addItem(about)
+        let switcher = NSMenuItem(title: "Show Switcher", action: #selector(openSwitcher), keyEquivalent: "")
+        switcher.target = self
+        menu.addItem(switcher)
 
         let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
+
+        let about = NSMenuItem(title: "About SwitchinTosh", action: #selector(openAbout), keyEquivalent: "")
+        about.target = self
+        menu.addItem(about)
 
         menu.addItem(.separator())
 
@@ -42,7 +50,6 @@ final class StatusBarController {
         item.menu = menu
     }
 
-    // Showing recreates the item: macOS won't reliably bring back an icon the user dragged off via isVisible alone.
     func setHidden(_ hidden: Bool) {
         if hidden {
             item.isVisible = false
@@ -54,9 +61,12 @@ final class StatusBarController {
         }
     }
 
+    @objc private func openSwitcher() {
+        MainActor.assumeIsolated { showSwitcher() }
+    }
 
     @objc private func openSettings() {
-        MainActor.assumeIsolated { SettingsWindow.shared.show() }
+        MainActor.assumeIsolated { showSettings() }
     }
 
     @objc private func openAbout() {

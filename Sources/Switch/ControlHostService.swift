@@ -110,6 +110,13 @@ final class ControlHostService: ObservableObject {
         refreshSnapshot()
         return display
     }
+    
+    func cancelPairing() {
+        pairingCoordinator.cancelPairing()
+        pendingPairing = nil
+        state = pairedDevices.isEmpty ? .unpaired : .connected
+        refreshSnapshot()
+    }
 
     func receivePairing(_ request: PairingRequest) throws -> PairingAttempt {
         let attempt = try pairingCoordinator.receive(request)
@@ -130,7 +137,7 @@ final class ControlHostService: ObservableObject {
     func reject(_ attemptID: PairingAttemptID) throws {
         try pairingCoordinator.reject(attemptID)
         pendingPairing = nil
-        state = .unpaired
+        state = pairedDevices.isEmpty ? .unpaired : .connected
         refreshSnapshot()
     }
 

@@ -4,36 +4,59 @@ import SwitchinToshCore
 
 struct F01ConnectionSettingsView: View {
     @ObservedObject var service: ControlHostService
-    let embedded: Bool
-
-    init(service: ControlHostService, embedded: Bool = false) {
-        self._service = ObservedObject(wrappedValue: service)
-        self.embedded = embedded
-    }
+    @Binding var launchAtLogin: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @StateObject private var permissions = PermissionStatusModel()
     @State private var pairingDisplay: PairingAttemptDisplay?
     @State private var resetConfirmation = false
     @State private var revokeConfirmation = false
     @State private var selectedDevice: DeviceID?
+    @State private var advancedActionsExpanded = false
     @State private var message: String?
 
+    init(service: ControlHostService, launchAtLogin: Binding<Bool>) {
+        self._service = ObservedObject(wrappedValue: service)
+        self._launchAtLogin = launchAtLogin
+    }
+
+    private var pairedDevices: [PairedDevice] {
+        service.pairedDevices
+    }
+
+    private var accent: Color {
+        SwitchPreferences.shared.accent.color
+    }
+
     var body: some View {
-        Group {
-            if embedded {
-                connectionContent
-            } else {
-                ScrollView {
-                    connectionContent
-                        .padding(24)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                hostSummary
+                startupSection
+
+                if let message {
+                    resultMessage(message)
                 }
+
+                devicesSection
+                permissionsSection
+                capabilitiesSection
+                installedAppsSection
+                advancedActionsSection
             }
+            .frame(maxWidth: 760, alignment: .leading)
+            .padding(24)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: service.state)
+        .onAppear { permissions.startPolling() }
+        .onDisappear { permissions.stopPolling() }
         .onChange(of: service.state) { _, state in
             if state == .unpaired || state == .securityFailure {
                 pairingDisplay = nil
             }
         }
         .confirmationDialog("Reset all SwitchinTosh connection data?", isPresented: $resetConfirmation, titleVisibility: .visible) {
-            Button("Reset F01 Store", role: .destructive) {
+            Button("Reset Connection Data", role: .destructive) {
                 do {
                     _ = try service.resetF01Store()
                     pairingDisplay = nil
@@ -43,15 +66,15 @@ struct F01ConnectionSettingsView: View {
                 }
             }
         } message: {
-            Text("This removes ordinary F01 settings and secure pairing records.")
+            Text("This removes ordinary connection settings and secure pairing records.")
         }
-        .confirmationDialog("Revoke this paired device?", isPresented: $revokeConfirmation, titleVisibility: .visible) {
-            Button("Revoke Device", role: .destructive) {
+        .confirmationDialog("Revoke this paired iPhone?", isPresented: $revokeConfirmation, titleVisibility: .visible) {
+            Button("Revoke iPhone", role: .destructive) {
                 guard let selectedDevice else { return }
                 Task { @MainActor in
                     do {
                         try await service.revoke(deviceID: selectedDevice)
-                        message = "Device revoked."
+                        message = "iPhone revoked."
                     } catch let error as CoreError {
                         message = error.userMessage
                     } catch {
@@ -60,211 +83,649 @@ struct F01ConnectionSettingsView: View {
                 }
             }
         } message: {
-            Text("The device will need to pair again before it can connect.")
-        }
-    }
-
-    private var connectionContent: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            hostSummary
-            pairingSection
-            permissionSection
-            installedAppsSection
-            actionsSection
-            if let message {
-                Text(message)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-            }
+            Text("The iPhone will need to pair again before it can connect.")
         }
     }
 
     private var hostSummary: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("SwitchinTosh Connection")
-                .font(.system(size: 16, weight: .semibold))
-            Text(service.hostIdentity.displayName)
-                .font(.system(size: 13, weight: .medium))
-            Text(service.hostIdentity.accountLabel ?? "Local Mac")
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-            Label(stateLabel, systemImage: stateSymbol)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(stateColor)
+        surface {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "desktopcomputer")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(accent)
+                        .frame(width: 44, height: 44)
+                        .background(accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(service.hostIdentity.displayName)
+                            .font(.title3.weight(.semibold))
+                            .lineLimit(2)
+                        Text("Mac host for SwitchinTosh remote controls")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer(minLength: 12)
+                    stateBadge
+                }
+
+                Divider()
+
+                HStack(alignment: .top, spacing: 24) {
+                    metadata(title: "Account", value: service.hostIdentity.accountLabel ?? "Local Mac")
+                    metadata(title: "Host ID", value: service.hostIdentity.id.rawValue, monospaced: true)
+                }
+
+                Text(stateSummary)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
-    private var pairingSection: some View {
-        section("Pairing") {
-            VStack(alignment: .leading, spacing: 10) {
-                if let pairingDisplay {
-                    Text("Short code")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                    Text(pairingDisplay.shortCode)
-                        .font(.system(size: 28, weight: .semibold, design: .monospaced))
-                        .textSelection(.disabled)
-                    Text("Enter this code on the iPhone. It expires in five minutes.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("Start a local pairing attempt to show a short code on this Mac.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                }
-                if let pending = service.pendingPairing {
-                    Divider()
-                    Text("Pending approval from \(pending.clientIdentity?.displayName ?? "an iPhone")")
-                        .font(.system(size: 12, weight: .medium))
-                    HStack {
-                        Button("Accept") {
-                            Task { @MainActor in
-                                do {
-                                    _ = try await service.approve(pending.id)
-                                    pairingDisplay = nil
-                                    message = "Device paired."
-                                } catch let error as CoreError {
-                                    message = error.userMessage
-                                } catch {
-                                    message = CoreError(code: .internalFailure).userMessage
-                                }
-                            }
-                        }
+    private var startupSection: some View {
+        surface {
+            Toggle("Launch Switch at login", isOn: $launchAtLogin)
+                .toggleStyle(.switch)
+                .tint(accent)
+                .font(.callout.weight(.medium))
+                .help("Run automatically when you sign in to your Mac.")
+        }
+    }
+
+    private var devicesSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .bottom, spacing: 12) {
+                sectionHeader(
+                    "iPhone devices",
+                    detail: pairedDevices.isEmpty
+                        ? "Pair an iPhone to make approved controls available."
+                        : "Only trusted devices can request a remote session."
+                )
+
+                Spacer(minLength: 12)
+
+                if !pairedDevices.isEmpty, pairingDisplay == nil, service.pendingPairing == nil {
+                    Button("Add iPhone", action: beginPairing)
                         .buttonStyle(.borderedProminent)
-                        Button("Reject", role: .cancel) {
-                            do {
-                                try service.reject(pending.id)
-                                pairingDisplay = nil
-                                message = "Pairing rejected."
-                            } catch let error as CoreError {
-                                message = error.userMessage
-                            } catch {
-                                message = CoreError(code: .internalFailure).userMessage
-                            }
-                        }
+                        .controlSize(.small)
+                }
+            }
+
+            if let pendingPairing = service.pendingPairing {
+                pendingPairingCard(pendingPairing)
+            } else if let pairingDisplay {
+                pairingInvitationCard(pairingDisplay)
+            } else if pairedDevices.isEmpty {
+                emptyDevicesCard
+            } else {
+                VStack(spacing: 10) {
+                    ForEach(pairedDevices, id: \.identity.id) { device in
+                        pairedDeviceRow(device)
                     }
                 }
-                Button(pairingDisplay == nil ? "Begin Pairing" : "New Pairing") {
-                    pairingDisplay = service.beginPairing()
-                    message = nil
-                }
-                .controlSize(.small)
             }
-            .padding(14)
-            .background(rowBackground)
         }
     }
 
-    private var permissionSection: some View {
-        section("Capabilities and permissions") {
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(service.snapshot?.capabilities ?? [], id: \.id) { capability in
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Image(systemName: capability.availability == .available ? "checkmark.circle.fill" : "circle.dashed")
-                            .foregroundStyle(capability.availability == .available ? .green : .secondary)
-                        Text(capability.title)
-                            .font(.system(size: 12, weight: .medium))
-                        Spacer()
-                        Text(capability.availability.label)
-                            .font(.system(size: 11))
+    private var emptyDevicesCard: some View {
+        surface {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 12) {
+                    Image(systemName: "iphone.and.arrow.forward")
+                        .font(.title2.weight(.medium))
+                        .foregroundStyle(accent)
+                        .frame(width: 42, height: 42)
+                        .background(accent.opacity(0.12), in: Circle())
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("No iPhone is paired")
+                            .font(.body.weight(.semibold))
+                        Text("Create a temporary pairing code, then approve the request when it arrives.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+                Button("Add iPhone", action: beginPairing)
+                    .buttonStyle(.borderedProminent)
+
+                Label(
+                    "Pairing creates trust. It does not start remote control until the request is approved.",
+                    systemImage: "lock.shield"
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func pairingInvitationCard(_ display: PairingAttemptDisplay) -> some View {
+        surface {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .firstTextBaseline) {
+                    Label("Pairing invitation", systemImage: "iphone.and.arrow.forward")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(accent)
+                    Spacer()
+                    HStack(spacing: 4) {
+                        Text("Expires")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text(date(for: display.attempt.expiresAt), style: .relative)
+                            .font(.caption.weight(.medium))
                             .foregroundStyle(.secondary)
                     }
                 }
-                Text("Accessibility and Screen Recording keep their existing Switch meanings. F01 does not request them automatically.")
-                    .font(.system(size: 11))
+
+                Text("Open SwitchinTosh Remote on the iPhone and enter this short-lived code.")
+                    .font(.callout)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                HStack(alignment: .center, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("PAIRING CODE")
+                            .font(.caption.weight(.semibold))
+                            .tracking(1.1)
+                            .foregroundStyle(.secondary)
+                        Text(display.shortCode)
+                            .font(.system(size: 30, weight: .semibold, design: .monospaced))
+                            .tracking(3)
+                            .textSelection(.enabled)
+                    }
+
+                    Spacer(minLength: 12)
+
+                    Button("Copy Code") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(display.shortCode, forType: .string)
+                        message = "Pairing code copied."
+                    }
+                    .buttonStyle(.bordered)
+                }
+
+                HStack(spacing: 12) {
+                    Button("Stop Pairing", role: .cancel, action: cancelPairing)
+                        .buttonStyle(.bordered)
+
+                    Spacer()
+
+                    Button("New Code", action: beginPairing)
+                        .buttonStyle(.borderedProminent)
+                }
             }
-            .padding(14)
-            .background(rowBackground)
+        }
+    }
+
+    private func pendingPairingCard(_ pending: PairingAttempt) -> some View {
+        let client = pending.clientIdentity
+        let displayName = client?.displayName ?? "Unknown iPhone"
+
+        return surface {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "iphone")
+                        .font(.title2.weight(.medium))
+                        .foregroundStyle(accent)
+                        .frame(width: 42, height: 42)
+                        .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Pairing request")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Text(displayName)
+                            .font(.title3.weight(.semibold))
+                        if let accountLabel = client?.accountLabel {
+                            Text(accountLabel)
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    Spacer(minLength: 12)
+                    statusBadge(title: "Awaiting approval", symbol: "hourglass", tint: .orange)
+                }
+
+                Text("Allowing this iPhone creates a trusted device record for approved SwitchinTosh controls. Nothing is connected before you choose Allow.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                HStack(spacing: 10) {
+                    Button("Not Now", role: .cancel) {
+                        reject(pending)
+                    }
+                    .buttonStyle(.bordered)
+
+                    Button("Allow") {
+                        approve(pending)
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+            }
+        }
+    }
+
+    private func pairedDeviceRow(_ device: PairedDevice) -> some View {
+        surface {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "iphone")
+                    .font(.title3.weight(.medium))
+                    .foregroundStyle(accent)
+                    .frame(width: 40, height: 40)
+                    .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(device.identity.displayName)
+                        .font(.body.weight(.semibold))
+                        .lineLimit(2)
+                    Text(device.identity.accountLabel ?? "iPhone")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    HStack(spacing: 5) {
+                        Text("Paired")
+                        Text("·")
+                        Text(date(for: device.lastSeenAt), style: .relative)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+
+                Spacer(minLength: 12)
+
+                VStack(alignment: .trailing, spacing: 10) {
+                    statusBadge(title: "Trusted", symbol: "checkmark.circle.fill", tint: .green)
+
+                    Menu {
+                        Button("Revoke iPhone", role: .destructive) {
+                            selectedDevice = device.identity.id
+                            revokeConfirmation = true
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .font(.title3)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .accessibilityLabel("Actions for \(device.identity.displayName)")
+                }
+            }
+            .accessibilityElement(children: .contain)
+        }
+    }
+
+    private var permissionsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeader(
+                "Mac permissions",
+                detail: "These permissions belong to SwitchinTosh on this Mac. Pairing an iPhone does not grant them."
+            )
+
+            surface {
+                VStack(spacing: 0) {
+                    permissionRow(
+                        title: "Accessibility",
+                        detail: "Required for system-wide hotkeys and approved window actions.",
+                        granted: permissions.accessibility,
+                        action: { permissions.openAccessibility() }
+                    )
+
+                    Divider()
+
+                    permissionRow(
+                        title: "Screen Recording",
+                        detail: SwitchPreferences.shared.showThumbnails
+                            ? "Required to capture live window thumbnails."
+                            : "Optional while window thumbnails are disabled.",
+                        granted: permissions.screenCapture,
+                        action: { permissions.openScreenCapture() }
+                    )
+                }
+            }
+        }
+    }
+
+    private var capabilitiesSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeader(
+                "Host capabilities",
+                detail: "Approved iPhones can see only capabilities published by this Mac."
+            )
+
+            surface {
+                if let capabilities = service.snapshot?.capabilities, !capabilities.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(Array(capabilities.enumerated()), id: \.element.id) { index, capability in
+                            capabilityRow(capability)
+                            if index < capabilities.count - 1 {
+                                Divider()
+                            }
+                        }
+                    }
+                } else {
+                    Label("No host capabilities are published yet.", systemImage: "circle.dashed")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
     }
 
     private var installedAppsSection: some View {
-        section("Installed control apps") {
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(service.snapshot?.installedControlApps ?? [], id: \.manifest.id) { app in
-                    HStack {
-                        Image(systemName: app.manifest.icon.value)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(app.manifest.displayName).font(.system(size: 12, weight: .medium))
-                            Text("\(app.state.rawValue) · \(app.installedVersion.major).\(app.installedVersion.minor).\(app.installedVersion.patch)")
-                                .font(.system(size: 10, design: .monospaced))
-                                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeader(
+                "Installed control apps",
+                detail: "Installed apps remain local to this Mac and publish their own approved actions."
+            )
+
+            surface {
+                let apps = service.installedControlApps
+                if apps.isEmpty {
+                    Label("No control apps are installed yet.", systemImage: "square.grid.2x2")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(Array(apps.enumerated()), id: \.element.manifest.id) { index, app in
+                            installedAppRow(app)
+                            if index < apps.count - 1 {
+                                Divider()
+                            }
                         }
-                        Spacer()
                     }
                 }
             }
-            .padding(14)
-            .background(rowBackground)
         }
     }
 
-    private var actionsSection: some View {
-        HStack {
-            Button("Open System Settings") {
-                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
-            }
-            .controlSize(.small)
-            Spacer()
-            if let first = service.pairedDevices.first {
-                Button("Revoke", role: .destructive) {
-                    selectedDevice = first.identity.id
-                    revokeConfirmation = true
+    private var advancedActionsSection: some View {
+        surface {
+            DisclosureGroup(isExpanded: $advancedActionsExpanded) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Reset removes ordinary connection settings and secure pairing records. It does not remove the SwitchinTosh app.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Button("Reset Connection Data", role: .destructive) {
+                        resetConfirmation = true
+                    }
+                    .buttonStyle(.bordered)
                 }
-                .controlSize(.small)
+                .padding(.top, 12)
+            } label: {
+                Label("Advanced connection actions", systemImage: "gearshape")
+                    .font(.body.weight(.semibold))
             }
-            Button("Reset F01 Store", role: .destructive) {
-                resetConfirmation = true
-            }
-            .controlSize(.small)
         }
     }
 
-    private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.system(size: 11, weight: .semibold))
+    private func permissionRow(
+        title: String,
+        detail: String,
+        granted: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: granted ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                .foregroundStyle(granted ? .green : .orange)
+                .font(.body.weight(.semibold))
+                .frame(width: 20)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.callout.weight(.medium))
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 12)
+
+            if granted {
+                Text("Granted")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+            } else {
+                Button("Open Settings", action: action)
+                    .controlSize(.small)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func capabilityRow(_ capability: Capability) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: capability.availability == .available
+                ? "checkmark.circle.fill"
+                : "circle.dashed")
+                .foregroundStyle(capability.availability == .available ? .green : .secondary)
+
+            Text(capability.title)
+                .font(.callout)
+
+            Spacer(minLength: 12)
+
+            Text(capability.availability.label)
+                .font(.caption)
                 .foregroundStyle(.secondary)
-            content()
+        }
+        .padding(.vertical, 5)
+    }
+
+    private func installedAppRow(_ app: InstalledControlApp) -> some View {
+        HStack(spacing: 12) {
+            appIcon(app.manifest.icon)
+                .frame(width: 32, height: 32)
+                .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(app.manifest.displayName)
+                    .font(.callout.weight(.medium))
+                Text("Version \(app.installedVersion.major).\(app.installedVersion.minor).\(app.installedVersion.patch)")
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: 12)
+
+            Text(app.state.rawValue.capitalized)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(app.state == .active ? .green : .secondary)
+        }
+        .padding(.vertical, 5)
+    }
+
+    @ViewBuilder
+    private func appIcon(_ icon: IconMetadata) -> some View {
+        switch icon.kind {
+        case .systemSymbol:
+            Image(systemName: icon.value)
+                .foregroundStyle(accent)
+        case .initials:
+            Text(String(icon.value.prefix(2)))
+                .font(.caption.weight(.bold))
+                .foregroundStyle(accent)
+        case .asset:
+            Image(icon.value)
+                .resizable()
+                .scaledToFit()
         }
     }
 
-    private var rowBackground: some View {
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(Color(nsColor: .controlBackgroundColor).opacity(0.5))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(Color.primary.opacity(0.06), lineWidth: 1)
-            )
+    private func sectionHeader(_ title: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.title3.weight(.semibold))
+            Text(detail)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func metadata(title: String, value: String, monospaced: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title.uppercased())
+                .font(.caption.weight(.semibold))
+                .tracking(0.8)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(monospaced ? .caption.monospaced() : .callout)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .textSelection(.enabled)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func statusBadge(title: String, symbol: String, tint: Color) -> some View {
+        Label(title, systemImage: symbol)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(tint)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(tint.opacity(0.12), in: Capsule())
+    }
+
+    private var stateBadge: some View {
+        statusBadge(title: stateLabel, symbol: stateSymbol, tint: stateColor)
+    }
+
+    private func resultMessage(_ text: String) -> some View {
+        Label(text, systemImage: "info.circle")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 4)
+    }
+
+    private func surface<Content: View>(
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        content()
+            .padding(18)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(Color.primary.opacity(0.09), lineWidth: 1)
+            }
+    }
+
+    private func beginPairing() {
+        pairingDisplay = service.beginPairing()
+        message = nil
+    }
+
+    private func cancelPairing() {
+        service.cancelPairing()
+        pairingDisplay = nil
+        message = "Pairing stopped."
+    }
+
+    private func approve(_ pending: PairingAttempt) {
+        Task { @MainActor in
+            do {
+                _ = try await service.approve(pending.id)
+                pairingDisplay = nil
+                message = "iPhone paired and trusted."
+            } catch let error as CoreError {
+                message = error.userMessage
+            } catch {
+                message = CoreError(code: .internalFailure).userMessage
+            }
+        }
+    }
+
+    private func reject(_ pending: PairingAttempt) {
+        do {
+            try service.reject(pending.id)
+            pairingDisplay = nil
+            message = "Pairing request declined."
+        } catch let error as CoreError {
+            message = error.userMessage
+        } catch {
+            message = CoreError(code: .internalFailure).userMessage
+        }
+    }
+
+    private func date(for timestamp: Timestamp) -> Date {
+        Date(timeIntervalSince1970: TimeInterval(timestamp.millisecondsSince1970) / 1_000)
     }
 
     private var stateLabel: String {
         switch service.state {
-        case .unpaired: return "Not paired"
-        case .pairing: return service.pendingPairing == nil ? "Pairing available" : "Awaiting approval"
-        case .connected: return "Connected"
-        case .reconnecting: return "Reconnecting"
-        case .permissionRequired: return "Permission required"
-        case .securityFailure: return "Security failure"
+        case .unpaired:
+            return pairedDevices.isEmpty ? "Not paired" : "Ready"
+        case .pairing:
+            if service.pendingPairing != nil { return "Awaiting approval" }
+            return pairedDevices.isEmpty ? "Pairing available" : "Ready"
+        case .connected:
+            return "Connected"
+        case .reconnecting:
+            return "Reconnecting"
+        case .permissionRequired:
+            return "Permission required"
+        case .securityFailure:
+            return "Security failure"
+        }
+    }
+
+    private var stateSummary: String {
+        switch service.state {
+        case .unpaired:
+            return pairedDevices.isEmpty
+                ? "No iPhone is trusted by this Mac yet."
+                : "Pairing is available for a trusted iPhone."
+        case .pairing:
+            return service.pendingPairing == nil
+                ? "The pairing invitation is active and waiting for an iPhone."
+                : "Review the request below before trust is created."
+        case .connected:
+            return "This Mac can publish approved controls to a trusted iPhone."
+        case .reconnecting:
+            return "The host is trying to restore its connection without accepting stale actions."
+        case .permissionRequired:
+            return "A required Mac permission must be granted before the affected control can run."
+        case .securityFailure:
+            return "The host stopped the connection because the session could not be trusted safely."
         }
     }
 
     private var stateSymbol: String {
         switch service.state {
-        case .connected: return "checkmark.circle.fill"
-        case .securityFailure: return "lock.trianglebadge.exclamationmark"
-        case .reconnecting: return "arrow.clockwise"
-        default: return "circle.dashed"
+        case .connected:
+            return "checkmark.circle.fill"
+        case .securityFailure:
+            return "lock.trianglebadge.exclamationmark"
+        case .reconnecting:
+            return "arrow.clockwise"
+        case .permissionRequired:
+            return "exclamationmark.triangle.fill"
+        case .pairing:
+            return service.pendingPairing == nil ? "iphone.and.arrow.forward" : "person.crop.circle.badge.clock"
+        case .unpaired:
+            return "circle.dashed"
         }
     }
 
     private var stateColor: Color {
         switch service.state {
-        case .connected: return .green
-        case .securityFailure: return .red
-        case .permissionRequired: return .orange
-        default: return .secondary
+        case .connected:
+            return .green
+        case .securityFailure:
+            return .red
+        case .permissionRequired:
+            return .orange
+        case .pairing:
+            return accent
+        case .reconnecting, .unpaired:
+            return .secondary
         }
     }
 }

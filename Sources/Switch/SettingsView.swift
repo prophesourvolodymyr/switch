@@ -104,34 +104,43 @@ final class SettingsModel: ObservableObject {
     }
 }
 
-private enum SettingsTab: String, CaseIterable, Identifiable {
-    case general, picker, permissions, appearance, host, about
+private enum SettingsTab: String, CaseIterable, Hashable, Identifiable {
+    case general, picker, appearance, iphoneConnection
+
     var id: String { rawValue }
+
     var label: String {
         switch self {
         case .general: return "General"
         case .picker: return "Picker"
-        case .permissions: return "Permissions"
         case .appearance: return "Appearance"
-        case .host: return "Host"
-        case .about: return "About"
+        case .iphoneConnection: return "Connect iPhone"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .general: return "gearshape"
+        case .picker: return "rectangle.on.rectangle"
+        case .appearance: return "paintbrush"
+        case .iphoneConnection: return "iphone.and.arrow.forward"
         }
     }
 }
-
 
 struct SettingsView: View {
     @StateObject private var model = SettingsModel()
     @ObservedObject private var prefs = SwitchPreferences.shared
     let hostService: ControlHostService?
     @State private var rejectMessage: String?
-    @State private var tab: SettingsTab = .host
+    @State private var tab: SettingsTab? = .iphoneConnection
     @State private var draggedApp: String?
     @State private var openWindows: [WindowInfo] = []
 
     init(hostService: ControlHostService? = nil) {
         self.hostService = hostService
     }
+
     private var settingsBlueprint: AppSettingsBlueprint {
         SwitchinToshSettingsBlueprint.make(
             launchAtLogin: model.launchAtLogin,
@@ -149,47 +158,75 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            tabBar
-            Divider().opacity(0.5)
+        NavigationSplitView {
+            VStack(alignment: .leading, spacing: 0) {
+                settingsIdentityTile
+
+                List(selection: $tab) {
+                    Section("SwitchinTosh") {
+                        settingsRow(.general)
+                        settingsRow(.picker)
+                        settingsRow(.appearance)
+                    }
+                    Section("Host") {
+                        settingsRow(.iphoneConnection)
+                    }
+                }
+                .listStyle(.sidebar)
+            }
+            .navigationTitle("SwitchinTosh")
+        } detail: {
             Group {
-                switch tab {
-                case .general:     generalTab
-                case .picker:      pickerTab
-                case .permissions: permissionsTab
-                case .appearance:  appearanceTab
-                case .host:        hostTab
-                case .about:       AboutView()
+                switch tab ?? .iphoneConnection {
+                case .general:          generalTab
+                case .picker:           pickerTab
+                case .appearance:       appearanceTab
+                case .iphoneConnection: connectionTab
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .navigationTitle((tab ?? .iphoneConnection).label)
         }
-        .frame(width: 500, height: 460)
+        .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)
+        .frame(minWidth: 900, minHeight: 600)
+        .background {
+            Rectangle()
+                .fill(.regularMaterial)
+                .ignoresSafeArea()
+        }
         .onAppear { model.refresh() }
     }
 
-    private var tabBar: some View {
-        HStack(spacing: 4) {
-            ForEach(SettingsTab.allCases) { t in
-                Button {
-                    tab = t
-                } label: {
-                    Text(t.label)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(tab == t ? prefs.accent.color : .secondary)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
-                        .background(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(tab == t ? prefs.accent.color.opacity(0.14) : Color.clear)
-                        )
-                }
-                .buttonStyle(.plain)
+    private var settingsIdentityTile: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "rectangle.on.rectangle")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(width: 40, height: 40)
+                .background(prefs.accent.color.gradient, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("SwitchinTosh")
+                    .font(.headline.weight(.semibold))
+                    .lineLimit(1)
+                Text("Mac host · iPhone connection")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            Spacer()
+
+            Spacer(minLength: 0)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.vertical, 14)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("SwitchinTosh, Mac host, remote control")
+        .accessibilityHint("Settings")
+    }
+
+    private func settingsRow(_ page: SettingsTab) -> some View {
+        Label(page.label, systemImage: page.symbol)
+            .tag(page)
     }
 
     // MARK: - Tabs
@@ -260,31 +297,26 @@ struct SettingsView: View {
             .padding(24)
         }
     }
-    private var hostTab: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                section("Startup") {
-                    row(title: "Launch Switch at login",
-                        detail: "Run automatically when you sign in to your Mac.") {
-                        Toggle("", isOn: Binding(
-                            get: { model.launchAtLogin },
-                            set: { model.setLaunchAtLogin($0) }
-                        ))
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                        .tint(prefs.accent.color)
+    private var connectionTab: some View {
+        Group {
+            if let hostService {
+                F01ConnectionSettingsView(
+                    service: hostService,
+                    launchAtLogin: Binding(
+                        get: { model.launchAtLogin },
+                        set: { model.setLaunchAtLogin($0) }
+                    )
+                )
+            } else {
+                Form {
+                    Section("iPhone connection") {
+                        Text("The Mac host service is unavailable.")
+                            .foregroundStyle(.secondary)
                     }
                 }
-
-                if let hostService {
-                    F01ConnectionSettingsView(service: hostService, embedded: true)
-                } else {
-                    Text("Host service unavailable.")
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
+                .formStyle(.grouped)
+                .padding(24)
             }
-            .padding(24)
         }
     }
 
@@ -778,9 +810,6 @@ struct SettingsView: View {
         }
     }
 
-    private var permissionsTab: some View {
-        PermissionsTabView(accent: prefs.accent.color)
-    }
 
     // MARK: - Building blocks
 
@@ -932,64 +961,6 @@ struct SettingsView: View {
 
 }
 
-struct PermissionsTabView: View {
-    let accent: Color
-    @StateObject private var perms = PermissionStatusModel()
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Text("Switch needs Accessibility for the ⌘-Tab hotkey. Screen Recording is only needed when thumbnails are enabled.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-
-                permRow(
-                    title: "Accessibility",
-                    detail: "Intercept ⌘-Tab and ⌥-` system-wide.",
-                    granted: perms.accessibility,
-                    action: { perms.openAccessibility() }
-                )
-                permRow(
-                    title: "Screen Recording",
-                    detail: SwitchPreferences.shared.showThumbnails ? "Capture live thumbnails of every window." : "Optional while thumbnails are disabled.",
-                    granted: perms.screenCapture,
-                    action: { perms.openScreenCapture() }
-                )
-            }
-            .padding(24)
-        }
-        .onAppear { perms.startPolling() }
-        .onDisappear { perms.stopPolling() }
-    }
-
-    private func permRow(title: String, detail: String, granted: Bool, action: @escaping () -> Void) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: granted ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                .font(.system(size: 18))
-                .foregroundStyle(granted ? Color.green : Color.orange)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 13, weight: .medium))
-                Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)
-            }
-            Spacer()
-            if !granted {
-                Button("Open in System Settings", action: action)
-                    .controlSize(.small)
-            } else {
-                Text("Granted").font(.system(size: 11)).foregroundStyle(.tertiary)
-            }
-        }
-        .padding(14)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.5))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(Color.primary.opacity(0.06), lineWidth: 1)
-                )
-        )
-    }
-}
 
 // MARK: - Key recorder
 

@@ -44,6 +44,11 @@ final class PairingCoordinator: ObservableObject {
         pendingAttempt = nil
         return try! PairingAttemptDisplay(attempt: attempt, shortCode: code)
     }
+    
+    func cancelPairing() {
+        guard activeAttempt != nil else { return }
+        clearActive(status: .rejected)
+    }
 
     func receive(_ request: PairingRequest) throws -> PairingAttempt {
         expireIfNeeded()

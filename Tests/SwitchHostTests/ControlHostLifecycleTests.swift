@@ -56,6 +56,39 @@ final class ControlHostLifecycleTests: XCTestCase {
         XCTAssertNil(service.pendingPairing)
         XCTAssertNil(try secrets.read(account: "pairing-code"))
     }
+
+    func testCancelingPairingInvalidatesTheInvitation() throws {
+        let service = ControlHostService(
+            secretStore: InMemorySecretStore(),
+            settingsBridge: SettingsStoreBridge(
+                store: InMemoryVersionedSettingsStore(),
+                secrets: InMemorySecretStore()
+            ),
+            clock: FixedClock(Timestamp(millisecondsSince1970: 1_700_000_000_000))
+        )
+        let display = service.beginPairing()
+
+        service.cancelPairing()
+
+        XCTAssertEqual(service.state, .unpaired)
+        XCTAssertNil(service.pendingPairing)
+
+        let client = try DeviceIdentity(
+            id: try DeviceID("cancelled-iphone"),
+            role: .remote,
+            displayName: "Cancelled iPhone",
+            protocolRange: .initial,
+            createdAt: display.attempt.createdAt
+        )
+        let request = try PairingRequest(
+            attemptID: display.attempt.id,
+            hostID: .switchinTosh,
+            clientIdentity: client,
+            code: display.shortCode,
+            clientPublicKey: KeyAgreementIdentity().publicKeyData
+        )
+        XCTAssertThrowsError(try service.receivePairing(request))
+    }
     func testSettingsResetDeletesOnlyRequestedSecureDeviceData() throws {
         let secrets = InMemorySecretStore()
         let bridge = SettingsStoreBridge(store: InMemoryVersionedSettingsStore(), secrets: secrets)

@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusBar: StatusBarController?
     private var focusTracker: FocusTracker?
     private var hostService: ControlHostService?
+    var currentControlHostService: ControlHostService? { hostService }
     private var hotkeyStarted = false
     private var focusTrackerStarted = false
     #if DEBUG
@@ -147,9 +148,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.model = model
         self.hotkey = hotkey
         self.window = window
-        self.statusBar = StatusBarController()
         self.focusTracker = FocusTracker()
         self.hostService = ControlHostService()
+        self.statusBar = StatusBarController(
+            showSwitcher: { [weak self] in self?.showSwitcher() },
+            showSettings: { [weak self] in self?.showSettings() }
+        )
         self.hostService?.start()
 
         NotificationCenter.default.addObserver(
@@ -294,7 +298,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
     }
 
-    private func showSettings() {
+    func showSwitcher() {
+        MainActor.assumeIsolated {
+            guard requiredPermissionsGranted else {
+                showSettings()
+                return
+            }
+            startHotkeyIfNeeded()
+            startFocusTrackerIfNeeded()
+            guard let model, let window else { return }
+            cancelPendingPresent()
+            hotkey?.clearArmed()
+            model.arm(.allWindows)
+            window.present()
+        }
+    }
+    func showSettings() {
         MainActor.assumeIsolated {
             SettingsWindow.shared.show(hostService: hostService)
         }

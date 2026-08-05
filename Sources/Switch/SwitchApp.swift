@@ -6,6 +6,18 @@ struct SwitchApp: App {
 
     var body: some Scene {
         Settings { EmptyView() }
-            .commands { CommandGroup(replacing: .appSettings) {} }
+            .commands {
+                CommandGroup(replacing: .appSettings) {
+                    Button("Settings…") {
+                        appDelegate.showSettings()
+                    }
+                    .keyboardShortcut(",", modifiers: [.command])
+                }
+                CommandGroup(after: .appSettings) {
+                    Button("Show Switcher") {
+                        appDelegate.showSwitcher()
+                    }
+                }
+            }
     }
 }

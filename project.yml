@@ -16,7 +16,7 @@ packages:
   SwitchinToshCore:
     path: ../Packages/SwitchinToshCore
 targets:
-  Switch:
+  SwitchinTosh:
     type: application
     platform: macOS
     sources:
@@ -46,7 +46,7 @@ targets:
     sources:
       - path: Tests/SwitchHostTests
     dependencies:
-      - target: Switch
+      - target: SwitchinTosh
       - package: SwitchinToshCore
     settings:
       base:
@@ -55,10 +55,10 @@ targets:
         BUNDLE_LOADER: "$(TEST_HOST)"
 
 schemes:
-  Switch:
+  SwitchinTosh:
     build:
       targets:
-        Switch: all
+        SwitchinTosh: all
     test:
       targets:
         - SwitchHostTests

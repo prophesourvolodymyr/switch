@@ -25,14 +25,16 @@ final class SettingsWindow {
             return
         }
 
-        let host = NSHostingController(rootView: SettingsView(hostService: hostService))
+        let effectiveHostService = hostService ?? (NSApp.delegate as? AppDelegate)?.currentControlHostService
+        let host = NSHostingController(rootView: SettingsView(hostService: effectiveHostService))
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 500, height: 460),
+            contentRect: NSRect(x: 0, y: 0, width: 980, height: 680),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
         )
         win.title = "SwitchinTosh Settings"
+        win.contentMinSize = NSSize(width: 900, height: 600)
         win.contentViewController = host
         win.center()
         win.isReleasedWhenClosed = false

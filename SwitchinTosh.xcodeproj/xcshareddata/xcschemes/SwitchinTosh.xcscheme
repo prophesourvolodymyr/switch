@@ -15,9 +15,9 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "1DCBA8B4A39FD150A6FAD31D"
-               BuildableName = "Switch.app"
-               BlueprintName = "Switch"
+               BlueprintIdentifier = "408CE7FC409106C7FC440658"
+               BuildableName = "SwitchinTosh.app"
+               BlueprintName = "SwitchinTosh"
                ReferencedContainer = "container:SwitchinTosh.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -32,9 +32,9 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "1DCBA8B4A39FD150A6FAD31D"
-            BuildableName = "Switch.app"
-            BlueprintName = "Switch"
+            BlueprintIdentifier = "408CE7FC409106C7FC440658"
+            BuildableName = "SwitchinTosh.app"
+            BlueprintName = "SwitchinTosh"
             ReferencedContainer = "container:SwitchinTosh.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
@@ -68,9 +68,9 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "1DCBA8B4A39FD150A6FAD31D"
-            BuildableName = "Switch.app"
-            BlueprintName = "Switch"
+            BlueprintIdentifier = "408CE7FC409106C7FC440658"
+            BuildableName = "SwitchinTosh.app"
+            BlueprintName = "SwitchinTosh"
             ReferencedContainer = "container:SwitchinTosh.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -85,9 +85,9 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "1DCBA8B4A39FD150A6FAD31D"
-            BuildableName = "Switch.app"
-            BlueprintName = "Switch"
+            BlueprintIdentifier = "408CE7FC409106C7FC440658"
+            BuildableName = "SwitchinTosh.app"
+            BlueprintName = "SwitchinTosh"
             ReferencedContainer = "container:SwitchinTosh.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

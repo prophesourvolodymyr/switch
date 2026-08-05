@@ -150,9 +150,9 @@ enum SwitchinToshSettingsBlueprint {
                         AppSettingItem(
                             id: "switchintosh.host.connection",
                             symbol: "iphone.and.arrow.forward",
-                            title: "Host connection",
-                            value: "Local Mac",
-                            control: .navigation(destination: "Host"),
+                            title: "Connect iPhone",
+                            value: "Pair and manage",
+                            control: .navigation(destination: "Connect iPhone"),
                             previewAction: nil
                         ),
                         AppSettingItem(
@@ -160,7 +160,7 @@ enum SwitchinToshSettingsBlueprint {
                             symbol: "accessibility",
                             title: "Accessibility",
                             value: accessibilityGranted ? "Granted" : "Required",
-                            control: .navigation(destination: "Permissions"),
+                            control: .navigation(destination: "Connect iPhone"),
                             previewAction: nil
                         ),
                         AppSettingItem(
@@ -168,7 +168,7 @@ enum SwitchinToshSettingsBlueprint {
                             symbol: "rectangle.dashed.badge.record",
                             title: "Screen Recording",
                             value: screenCaptureGranted ? "Granted" : "Required",
-                            control: .navigation(destination: "Permissions"),
+                            control: .navigation(destination: "Connect iPhone"),
                             previewAction: nil
                         )
                     ]

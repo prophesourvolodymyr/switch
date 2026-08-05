@@ -26,7 +26,7 @@ final class SettingsBlueprintTests: XCTestCase {
         )
         XCTAssertEqual(
             host.items.first(where: { $0.id == "switchintosh.host.accessibility" })?.control,
-            .navigation(destination: "Permissions")
+            .navigation(destination: "Connect iPhone")
         )
 
         let picker = blueprint.sections.first(where: { $0.id == "switchintosh.picker.sizing" })
