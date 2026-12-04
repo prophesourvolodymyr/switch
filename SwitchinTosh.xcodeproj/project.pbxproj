@@ -23,6 +23,7 @@
 		24B7B230A12ACFFCAEAED885 /* HotkeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1368BB60CD05B55A72A96A7E /* HotkeyManager.swift */; };
 		25840A60EA37412EBC4F5F89 /* SwitchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE7B049C1D4C76CA96DFD217 /* SwitchView.swift */; };
 		26092986A22E902408A40078 /* PairingCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D88228CB4353281D59E3BDA3 /* PairingCoordinator.swift */; };
+		2AB3C2A2BC847E2D5244BB44 /* ToshActiveBlur.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8429579CD453BB25CE3067D5 /* ToshActiveBlur.swift */; };
 		2F6F3EA38DAF16039BDBD852 /* AppTabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DF6B0513412E5B3C727D86A /* AppTabs.swift */; };
 		3024DDEEB6B20769E7ABF377 /* SwitchTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43BFB92E10BB87ABED7CDDB1 /* SwitchTheme.swift */; };
 		3412EFA777C995C84D45BB38 /* PermissionsSettingsContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12918F935064FFB1104904F7 /* PermissionsSettingsContent.swift */; };
@@ -82,6 +83,7 @@
 		E702047DAD49D78A2518A54B /* SettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC0E425AEE18F75013898E8 /* SettingsModel.swift */; };
 		E79102D20214C97813737EDF /* PickerTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = F77E2433255C984BF92118AD /* PickerTab.swift */; };
 		EADE0D606A34D7FBCAE5409C /* SwitchinToshSettingsBlueprint.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFFC8F2DDE50DDDEF1BA5175 /* SwitchinToshSettingsBlueprint.swift */; };
+		EB89003DF1720D5AB4A66A97 /* ToshCardGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = E12F063F12981969457B6192 /* ToshCardGlass.swift */; };
 		ED3CFAFE6CC838E75E429DE3 /* SwitchModel+Bento.swift in Sources */ = {isa = PBXBuildFile; fileRef = C63282EA10CA8D7EB0B382D6 /* SwitchModel+Bento.swift */; };
 		EE232A9A414117A660A54E23 /* SettingsBlueprintTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2CA8349CA2552C60B723D21 /* SettingsBlueprintTests.swift */; };
 		EE851144FB993B22F600C3DE /* WindowSnapshotter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D41DA36D06F1B3ADE8D2A2D1 /* WindowSnapshotter.swift */; };
@@ -148,6 +150,7 @@
 		80F30BA684C9C92A3A615082 /* SwitchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwitchApp.swift; sourceTree = "<group>"; };
 		81047C7234C6A8DA95428D6A /* KeyRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyRecorder.swift; sourceTree = "<group>"; };
 		82EC0244CA469252C7499281 /* ToshAppIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToshAppIcon.swift; sourceTree = "<group>"; };
+		8429579CD453BB25CE3067D5 /* ToshActiveBlur.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToshActiveBlur.swift; sourceTree = "<group>"; };
 		8BABF2FCBDC94ACE142CC2C2 /* BrowserTabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserTabs.swift; sourceTree = "<group>"; };
 		8C207A98FA09E1C50440EDAC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		8DF6B0513412E5B3C727D86A /* AppTabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTabs.swift; sourceTree = "<group>"; };
@@ -182,6 +185,7 @@
 		DCB7A25E18A45DA176C512BB /* SwitchinTosh.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwitchinTosh.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DF64F7AEA30541575FA0880A /* SwitchModel+Preview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SwitchModel+Preview.swift"; sourceTree = "<group>"; };
 		DFE977F5975B176C7D786534 /* SwitchPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwitchPreferences.swift; sourceTree = "<group>"; };
+		E12F063F12981969457B6192 /* ToshCardGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToshCardGlass.swift; sourceTree = "<group>"; };
 		E19F968D3373084DE040848F /* StatusBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarController.swift; sourceTree = "<group>"; };
 		E324B0EA8AF2F7A087EF9DDD /* BlackGlassSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlackGlassSurface.swift; sourceTree = "<group>"; };
 		EAB71D6E73F467CCE1FD3FBD /* SettingsRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsRootView.swift; sourceTree = "<group>"; };
@@ -395,8 +399,10 @@
 				F39C1BA3C45E5261D2A47467 /* SpecularRim.swift */,
 				AB622E1D8C91F42E481070AD /* SwitchHaptics.swift */,
 				43BFB92E10BB87ABED7CDDB1 /* SwitchTheme.swift */,
+				8429579CD453BB25CE3067D5 /* ToshActiveBlur.swift */,
 				82EC0244CA469252C7499281 /* ToshAppIcon.swift */,
 				25944DE522E6F4F98FD2CF93 /* ToshBlackGlassBase.swift */,
+				E12F063F12981969457B6192 /* ToshCardGlass.swift */,
 				09BE1000E94C66D0BEB2B4E9 /* ToshGlass.swift */,
 				FA8BC50E80D4393FB3CB6312 /* ToshSidebarPanel.swift */,
 				3DCB3F0E06AF3F199A15AF05 /* ToshSurfaceMode.swift */,
@@ -572,8 +578,10 @@
 				25840A60EA37412EBC4F5F89 /* SwitchView.swift in Sources */,
 				E078BA5794B8778F4386BBB1 /* SwitcherWindow.swift in Sources */,
 				EADE0D606A34D7FBCAE5409C /* SwitchinToshSettingsBlueprint.swift in Sources */,
+				2AB3C2A2BC847E2D5244BB44 /* ToshActiveBlur.swift in Sources */,
 				35DB8452EDD5D7BF7C9BB073 /* ToshAppIcon.swift in Sources */,
 				FE7673A5D5E8DF89D3C82AB2 /* ToshBlackGlassBase.swift in Sources */,
+				EB89003DF1720D5AB4A66A97 /* ToshCardGlass.swift in Sources */,
 				4DCF0CEA17A624A7296F9810 /* ToshGlass.swift in Sources */,
 				5EF150B8DD3A51EFC5E0F189 /* ToshSidebarPanel.swift in Sources */,
 				F9E63E8E5A9A145521F2EF13 /* ToshSurfaceMode.swift in Sources */,

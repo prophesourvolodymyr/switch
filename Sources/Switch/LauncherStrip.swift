@@ -39,10 +39,11 @@ struct LauncherStrip: View {
                 tint: Color.black.opacity(0.10),
                 edge: .top,
                 readability: 0,
-                strength: 0.85
+                forceOpaque: !prefs.glassBackground,
+                strength: 0.85,
+                blurRadius: min(prefs.baseCornerRadius, PickerLayout.launcherHeight / 2)
             )
         }
-        .clipShape(shape)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("App launcher")

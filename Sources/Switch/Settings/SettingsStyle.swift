@@ -89,6 +89,7 @@ struct SettingsCardBackground: View {
     var radius: CGFloat = SettingsStyle.cardRadius
     var glow: Color?
     @Environment(\.toshSurfaceMode) private var mode
+    @ObservedObject private var prefs = SwitchPreferences.shared
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -109,15 +110,17 @@ struct SettingsCardBackground: View {
                 lineWidth: mode.increasedContrast ? 2 : 1
             )
         }
-        .clipShape(shape)
+        .allowsHitTesting(false)
     }
 
     @ViewBuilder
     private func surface(_ shape: RoundedRectangle) -> some View {
         if mode.isOpaque {
             shape.fill(Color.white.opacity(0.08))
+        } else if !prefs.glassCards {
+            shape.fill(SettingsStyle.card)
         } else if #available(macOS 26.0, *) {
-            Color.clear.glassEffect(.regular.tint(Color.white.opacity(0.03)), in: shape)
+            Color.clear.glassEffect(prefs.cardGlass.glass.tint(Color.white.opacity(prefs.cardGlassTint)), in: shape)
         } else {
             shape.fill(SettingsStyle.card)
         }

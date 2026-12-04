@@ -24,14 +24,16 @@ struct GlassLook: Equatable {
 }
 
 extension BlackGlassSurface {
-    init(shape: S, look: GlassLook, readability: CGFloat = 0.10) {
+    init(shape: S, look: GlassLook, readability: CGFloat = 0.10, forceOpaque: Bool = false, blurRadius: CGFloat? = nil) {
         self.init(
             shape: shape,
             hold: look.hold,
             featherEnd: look.featherEnd,
             tint: Color.black.opacity(look.tint),
             readability: readability,
-            strength: look.strength
+            forceOpaque: forceOpaque,
+            strength: look.strength,
+            blurRadius: blurRadius
         )
     }
 }

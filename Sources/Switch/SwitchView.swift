@@ -137,10 +137,15 @@ struct SwitchView: View {
             if model.showsTabStrip && !prefs.widgetMode { tabStrip }
         }
         .frame(width: model.mainSize.width, height: model.mainSize.height)
-        .background {
-            BlackGlassSurface(shape: baseShape, look: prefs.backgroundBlur.look)
-        }
         .clipShape(baseShape)
+        .background {
+            BlackGlassSurface(
+                shape: baseShape,
+                look: prefs.backgroundBlur.look,
+                forceOpaque: !prefs.glassBackground,
+                blurRadius: prefs.baseCornerRadius
+            )
+        }
     }
 
     var body: some View {
@@ -194,6 +199,7 @@ struct SwitchView: View {
             } else {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
+                        ToshGlassGroup(spacing: PickerLayout.gridSpacing) {
                         if isList {
                             LazyVStack(spacing: PickerLayout.listRowSpacing) {
                                 ForEach(Array(list.enumerated()), id: \.element.id) { idx, w in
@@ -225,6 +231,7 @@ struct SwitchView: View {
                             .padding(.horizontal, PickerLayout.gridHorizontalPadding)
                             .padding(.top, PickerLayout.gridTopPadding)
                             .padding(.bottom, PickerLayout.gridBottomPadding)
+                        }
                         }
                     }
                     // Initial too: the ScrollView is rebuilt each arm in the same update that sets the selection.
@@ -320,7 +327,12 @@ struct SwitchView: View {
             .foregroundStyle(.primary)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(Capsule().fill(focused ? prefs.accent.color.opacity(0.35) : Color.white.opacity(0.08)))
+            .background {
+                ZStack {
+                    ToshCardGlass(shape: Capsule(), interactive: true, flat: Color.white.opacity(0.08))
+                    if focused { Capsule().fill(prefs.accent.color.opacity(0.30)) }
+                }
+            }
             .overlay(Capsule().strokeBorder(focused ? prefs.accent.color : Color.clear, lineWidth: 1.5))
         }
         .buttonStyle(.plain)
@@ -449,6 +461,7 @@ struct SwitchView: View {
             .padding(.horizontal, 2)
         }
         .padding(PickerLayout.tilePadding)
+        .background { ToshCardGlass(shape: RoundedRectangle(cornerRadius: 9, style: .continuous)) }
         .modifier(SelectionChrome(selected: selected, hovered: hovered, cornerRadius: 9, accent: prefs.accent.color, namespace: selectionNS, selectedValue: model.selected, animated: animationsEnabled))
         .contentShape(Rectangle())
         .onHover { handleHover($0, windowID: window.id, index: index) }
@@ -523,6 +536,7 @@ struct SwitchView: View {
         .padding(.horizontal, 10)
         .frame(height: PickerLayout.listRowHeight(preview: prefs.capturesWindows && prefs.verticalShowPreview, icon: prefs.appIconSize))
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background { ToshCardGlass(shape: RoundedRectangle(cornerRadius: 8, style: .continuous)) }
         .modifier(SelectionChrome(selected: selected, hovered: hovered, cornerRadius: 8, accent: prefs.accent.color, namespace: selectionNS, selectedValue: model.selected, animated: animationsEnabled))
         .contentShape(Rectangle())
         .onHover { handleHover($0, windowID: window.id, index: index) }
@@ -623,7 +637,7 @@ extension SwitchView {
             .padding(.horizontal, 16)
             .frame(height: 32)
             .frame(maxWidth: .infinity)
-            .background(Capsule().fill(Color.white.opacity(0.08)))
+            .background { ToshCardGlass(shape: Capsule(), flat: Color.white.opacity(0.08)) }
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
             .overlay(alignment: .trailing) { windowBadge(for: window).padding(.trailing, 8) }
         }

@@ -12,6 +12,8 @@ struct BlackGlassSurface<S: Shape>: View {
     var frosted = true
     /// Peak opacity of the black body at the solid edge; below 1 keeps glass visible all the way down.
     var strength: Double = SwitchTheme.BlackGlass.windowStrength
+    /// Corner radius for the always-active blur under the glass; nil leaves the glass layer alone.
+    var blurRadius: CGFloat?
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -25,6 +27,9 @@ struct BlackGlassSurface<S: Shape>: View {
                 shape.fill(SwitchTheme.BlackGlass.graphite)
                 shape.stroke(Color.white.opacity(contrast == .increased ? 0.32 : 0.14), lineWidth: contrast == .increased ? 2 : 1)
             } else {
+                if let blurRadius, frosted {
+                    ToshActiveBlur(cornerRadius: blurRadius)
+                }
                 BlackGlassLayer(shape: shape, tint: tint, frosted: frosted)
                 shape
                     .fill(Color.black.opacity(strength))
@@ -42,7 +47,7 @@ struct BlackGlassSurface<S: Shape>: View {
                 SpecularRim(shape: shape, edge: edge, hold: hold, increasedContrast: false)
             }
         }
-        .clipShape(shape)
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }

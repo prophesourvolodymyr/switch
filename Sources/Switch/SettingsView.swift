@@ -603,6 +603,33 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var appearanceSections: some View {
+                section("Glass") {
+                    VStack(spacing: 0) {
+                        toggleRow("Glass background",
+                                  "The picker, launcher strip, preview, and Settings sit on frosted glass. Off gives a solid dark base.",
+                                  $prefs.glassBackground)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
+                        toggleRow("Glass cards",
+                                  "Window cards, rows, tabs, and the cards in Settings are liquid glass. Off gives flat cards.",
+                                  $prefs.glassCards)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
+                        VStack(spacing: 0) {
+                            row(title: "Card glass", detail: prefs.cardGlass.detail) {
+                                SettingsPillPicker(
+                                    options: CardGlass.allCases,
+                                    selection: $prefs.cardGlass,
+                                    title: { $0.label }
+                                )
+                            }
+                            SettingsDivider(inset: SettingsStyle.rowInset)
+                            sliderRow("Card tint", "How much white the glass picks up. Zero is pure glass.",
+                                      value: $prefs.cardGlassTint, in: 0...0.35, step: 0.01)
+                        }
+                        .disabled(!prefs.glassCards)
+                        .opacity(prefs.glassCards ? 1 : 0.45)
+                    }
+                }
+
                 section("Shape") {
                     SettingsCornerRow(prefs: prefs)
                 }
@@ -642,6 +669,8 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                     .padding(14)
+                    .disabled(!prefs.glassBackground)
+                    .opacity(prefs.glassBackground ? 1 : 0.45)
                 }
 
                 section("Picker") {

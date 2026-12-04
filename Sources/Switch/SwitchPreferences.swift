@@ -294,6 +294,22 @@ final class SwitchPreferences: ObservableObject {
         didSet { UserDefaults.standard.set(widgetIdleOpacity, forKey: SwitchPreferences.widgetIdleOpacityKey) }
     }
 
+    @Published var glassBackground: Bool {
+        didSet { UserDefaults.standard.set(glassBackground, forKey: SwitchPreferences.glassBackgroundKey) }
+    }
+
+    @Published var glassCards: Bool {
+        didSet { UserDefaults.standard.set(glassCards, forKey: SwitchPreferences.glassCardsKey) }
+    }
+
+    @Published var cardGlass: CardGlass {
+        didSet { UserDefaults.standard.set(cardGlass.rawValue, forKey: SwitchPreferences.cardGlassKey) }
+    }
+
+    @Published var cardGlassTint: Double {
+        didSet { UserDefaults.standard.set(cardGlassTint, forKey: SwitchPreferences.cardGlassTintKey) }
+    }
+
     @Published var currentDisplayOnly: Bool {
         didSet { UserDefaults.standard.set(currentDisplayOnly, forKey: SwitchPreferences.currentDisplayOnlyKey) }
     }
@@ -415,6 +431,10 @@ final class SwitchPreferences: ObservableObject {
     nonisolated static let baseCornerRadiusKey = "switch.baseCornerRadius"
     nonisolated static let widgetCornerKey = "switch.widgetCorner"
     nonisolated static let widgetIdleOpacityKey = "switch.widgetIdleOpacity"
+    nonisolated static let glassBackgroundKey = "switch.glassBackground"
+    nonisolated static let glassCardsKey = "switch.glassCards"
+    nonisolated static let cardGlassKey = "switch.cardGlass"
+    nonisolated static let cardGlassTintKey = "switch.cardGlassTint"
     nonisolated static let currentDisplayOnlyKey = "switch.currentDisplayOnly"
     nonisolated static let typeToFilterKey = "switch.typeToFilter"
     nonisolated static let vimNavigationKey = "switch.vimNavigation"
@@ -501,6 +521,10 @@ final class SwitchPreferences: ObservableObject {
         baseCornerRadius = (UserDefaults.standard.object(forKey: SwitchPreferences.baseCornerRadiusKey) as? Double) ?? 34
         widgetCorner = WidgetCorner(rawValue: UserDefaults.standard.string(forKey: SwitchPreferences.widgetCornerKey) ?? "") ?? .bottomRight
         widgetIdleOpacity = (UserDefaults.standard.object(forKey: SwitchPreferences.widgetIdleOpacityKey) as? Double) ?? 0.55
+        glassBackground = UserDefaults.standard.read(SwitchPreferences.glassBackgroundKey, default: true)
+        glassCards = UserDefaults.standard.read(SwitchPreferences.glassCardsKey, default: true)
+        cardGlass = CardGlass(rawValue: UserDefaults.standard.string(forKey: SwitchPreferences.cardGlassKey) ?? "") ?? .frosted
+        cardGlassTint = (UserDefaults.standard.object(forKey: SwitchPreferences.cardGlassTintKey) as? Double) ?? 0.06
         currentDisplayOnly = UserDefaults.standard.read(SwitchPreferences.currentDisplayOnlyKey, default: true)
         let inputModes = Self.storedInputModes()
         homeRowSelection = inputModes.homeRow

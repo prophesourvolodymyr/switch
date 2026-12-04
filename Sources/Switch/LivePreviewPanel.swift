@@ -94,10 +94,15 @@ private struct LivePreviewTitleStrip: View {
 
 struct LivePreviewChromeView: View {
     @ObservedObject var model: LivePreviewChromeModel
+    @ObservedObject private var prefs = SwitchPreferences.shared
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            BlackGlassSurface(shape: RoundedRectangle(cornerRadius: LivePreviewLayout.cornerRadius, style: .continuous))
+            BlackGlassSurface(
+                shape: RoundedRectangle(cornerRadius: LivePreviewLayout.cornerRadius, style: .continuous),
+                forceOpaque: !prefs.glassBackground,
+                blurRadius: LivePreviewLayout.cornerRadius
+            )
             LivePreviewTitleStrip(appName: model.appName, title: model.title)
                 .frame(height: LivePreviewLayout.titleHeight)
                 .contentTransition(.opacity)
