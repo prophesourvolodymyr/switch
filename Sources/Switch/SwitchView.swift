@@ -88,7 +88,7 @@ struct SwitchView: View {
     private func numberHint(index: Int) -> some View {
         if prefs.showNumberKeyHints && !isSpaceMode && index < 9 {
             Text(prefs.homeRowSelection ? SwitchPreferences.homeRowKeys[index].uppercased() : "\(index + 1)")
-                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .font(.system(size: 11, weight: .heavy, design: .rounded).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.9))
                 .frame(width: 16, height: 16)
                 .background(Color.black.opacity(0.55))
@@ -130,15 +130,14 @@ struct SwitchView: View {
             if prefs.showHintStrip { hintStrip }
         }
         .frame(width: model.panelSize.width, height: model.panelSize.height)
+        .environment(\.colorScheme, .dark)
         .background {
-            VisualEffectBackdrop(material: prefs.backgroundBlur.nsMaterial, blendingMode: .behindWindow)
+            BlackGlassSurface(
+                shape: RoundedRectangle(cornerRadius: 22, style: .continuous),
+                hold: prefs.backgroundBlur.glassHold
+            )
         }
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
-                .allowsHitTesting(false)
-        }
         .scaleEffect(panelScale)
         .offset(y: panelYOffset)
         .opacity(model.visible ? 1 : 0)
@@ -165,7 +164,7 @@ struct SwitchView: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary)
                 Text(model.filterText)
-                    .font(.system(size: 14, weight: .medium, design: .monospaced))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.primary)
             }
             Spacer()
@@ -248,8 +247,8 @@ struct SwitchView: View {
 
     private var browserTabStrip: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text("BROWSER TABS")
-                .font(.system(size: 9, weight: .bold, design: .monospaced))
+            Text("Browser tabs")
+                .font(.system(size: 11.5, weight: .bold))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 22)
             ScrollView(.horizontal, showsIndicators: false) {
@@ -373,8 +372,8 @@ struct SwitchView: View {
     private func hint(_ key: String, _ label: String) -> some View {
         HStack(spacing: 5) {
             Text(key)
-                .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                .tracking(1)
+                .font(.system(size: 11, weight: .heavy, design: .rounded))
+                .tracking(0.4)
                 .foregroundStyle(.primary.opacity(0.85))
                 .padding(.horizontal, 5)
                 .padding(.vertical, 1)

@@ -95,18 +95,12 @@ final class SwitchPreferences: ObservableObject {
         case light, medium, heavy
         var id: String { rawValue }
         var label: String { rawValue.capitalized }
-        var material: Material {
+        /// How solid the black-glass base is: lower lets more of the desktop through.
+        var glassHold: CGFloat {
             switch self {
-            case .light: return .ultraThinMaterial
-            case .medium: return .regularMaterial
-            case .heavy: return .ultraThickMaterial
-            }
-        }
-        var nsMaterial: NSVisualEffectView.Material {
-            switch self {
-            case .light: return .hudWindow
-            case .medium: return .popover
-            case .heavy: return .underWindowBackground
+            case .light: return 0.45
+            case .medium: return 0.65
+            case .heavy: return 0.85
             }
         }
     }

@@ -29,25 +29,21 @@ struct F01ConnectionSettingsView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                hostSummary
-                startupSection
+        VStack(alignment: .leading, spacing: SettingsStyle.sectionSpacing) {
+            hostSummary
+            startupSection
 
-                if let message {
-                    resultMessage(message)
-                }
-
-                devicesSection
-                permissionsSection
-                capabilitiesSection
-                installedAppsSection
-                advancedActionsSection
+            if let message {
+                resultMessage(message)
             }
-            .frame(maxWidth: 760, alignment: .leading)
-            .padding(24)
+
+            devicesSection
+            permissionsSection
+            capabilitiesSection
+            installedAppsSection
+            advancedActionsSection
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: service.state)
         .onAppear { permissions.startPolling() }
         .onDisappear { permissions.stopPolling() }
@@ -93,17 +89,17 @@ struct F01ConnectionSettingsView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: "desktopcomputer")
-                        .font(.title2.weight(.semibold))
+                        .font(.system(size: 22, weight: .bold))
                         .foregroundStyle(accent)
                         .frame(width: 44, height: 44)
                         .background(accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text(service.hostIdentity.displayName)
-                            .font(.title3.weight(.semibold))
+                            .font(.system(size: 17, weight: .bold))
                             .lineLimit(2)
                         Text("Mac host for SwitchinTosh remote controls")
-                            .font(.callout)
+                            .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(.secondary)
                     }
 
@@ -111,7 +107,7 @@ struct F01ConnectionSettingsView: View {
                     stateBadge
                 }
 
-                Divider()
+                SettingsDivider(inset: 0)
 
                 HStack(alignment: .top, spacing: 24) {
                     metadata(title: "Account", value: service.hostIdentity.accountLabel ?? "Local Mac")
@@ -119,7 +115,7 @@ struct F01ConnectionSettingsView: View {
                 }
 
                 Text(stateSummary)
-                    .font(.callout)
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -128,10 +124,10 @@ struct F01ConnectionSettingsView: View {
 
     private var startupSection: some View {
         surface {
-            Toggle("Launch Switch at login", isOn: $launchAtLogin)
+            Toggle("Launch SwitchinTosh at login", isOn: $launchAtLogin)
                 .toggleStyle(.switch)
                 .tint(accent)
-                .font(.callout.weight(.medium))
+                .font(.system(size: 13, weight: .semibold))
                 .help("Run automatically when you sign in to your Mac.")
         }
     }
@@ -176,16 +172,16 @@ struct F01ConnectionSettingsView: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 12) {
                     Image(systemName: "iphone.and.arrow.forward")
-                        .font(.title2.weight(.medium))
+                        .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(accent)
                         .frame(width: 42, height: 42)
                         .background(accent.opacity(0.12), in: Circle())
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text("No iPhone is paired")
-                            .font(.body.weight(.semibold))
+                            .font(.system(size: 14, weight: .bold))
                         Text("Create a temporary pairing code, then approve the request when it arrives.")
-                            .font(.callout)
+                            .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -198,7 +194,7 @@ struct F01ConnectionSettingsView: View {
                     "Pairing creates trust. It does not start remote control until the request is approved.",
                     systemImage: "lock.shield"
                 )
-                .font(.caption)
+                .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             }
@@ -210,21 +206,21 @@ struct F01ConnectionSettingsView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .firstTextBaseline) {
                     Label("Pairing invitation", systemImage: "iphone.and.arrow.forward")
-                        .font(.body.weight(.semibold))
+                        .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(accent)
                     Spacer()
                     HStack(spacing: 4) {
                         Text("Expires")
-                            .font(.caption)
+                            .font(.system(size: 11.5, weight: .medium))
                             .foregroundStyle(.secondary)
                         Text(date(for: display.attempt.expiresAt), style: .relative)
-                            .font(.caption.weight(.medium))
+                            .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(.secondary)
                     }
                 }
 
                 Text("Open SwitchinTosh Remote on the iPhone and enter this short-lived code.")
-                    .font(.callout)
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
@@ -233,9 +229,9 @@ struct F01ConnectionSettingsView: View {
                         PairingQRCodeView(payload: payload)
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Scan to pair")
-                                .font(.body.weight(.semibold))
+                                .font(.system(size: 14, weight: .bold))
                             Text("The QR invitation contains this Mac, the one-time attempt, and the short-lived code. It expires with the code.")
-                                .font(.callout)
+                                .font(.system(size: 13, weight: .medium))
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                             Button("Copy Pairing Link") {
@@ -252,11 +248,11 @@ struct F01ConnectionSettingsView: View {
                 HStack(alignment: .center, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("PAIRING CODE")
-                            .font(.caption.weight(.semibold))
+                            .font(.system(size: 11.5, weight: .bold))
                             .tracking(1.1)
                             .foregroundStyle(.secondary)
                         Text(display.shortCode)
-                            .font(.system(size: 30, weight: .semibold, design: .monospaced))
+                            .font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
                             .tracking(3)
                             .textSelection(.enabled)
                     }
@@ -292,20 +288,20 @@ struct F01ConnectionSettingsView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: "iphone")
-                        .font(.title2.weight(.medium))
+                        .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(accent)
                         .frame(width: 42, height: 42)
                         .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Pairing request")
-                            .font(.caption.weight(.semibold))
+                            .font(.system(size: 11.5, weight: .bold))
                             .foregroundStyle(.secondary)
                         Text(displayName)
-                            .font(.title3.weight(.semibold))
+                            .font(.system(size: 17, weight: .bold))
                         if let accountLabel = client?.accountLabel {
                             Text(accountLabel)
-                                .font(.callout)
+                                .font(.system(size: 13, weight: .medium))
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -315,7 +311,7 @@ struct F01ConnectionSettingsView: View {
                 }
 
                 Text("Allowing this iPhone creates a trusted device record for approved SwitchinTosh controls. Nothing is connected before you choose Allow.")
-                    .font(.callout)
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
@@ -338,24 +334,24 @@ struct F01ConnectionSettingsView: View {
         surface {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "iphone")
-                    .font(.title3.weight(.medium))
+                    .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(accent)
                     .frame(width: 40, height: 40)
                     .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(device.identity.displayName)
-                        .font(.body.weight(.semibold))
+                        .font(.system(size: 14, weight: .bold))
                         .lineLimit(2)
                     Text(device.identity.accountLabel ?? "iPhone")
-                        .font(.callout)
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.secondary)
                     HStack(spacing: 5) {
                         Text("Paired")
                         Text("·")
                         Text(date(for: device.lastSeenAt), style: .relative)
                     }
-                    .font(.caption)
+                    .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.secondary)
                 }
 
@@ -371,7 +367,7 @@ struct F01ConnectionSettingsView: View {
                         }
                     } label: {
                         Image(systemName: "ellipsis.circle")
-                            .font(.title3)
+                            .font(.system(size: 17, weight: .semibold))
                     }
                     .menuStyle(.borderlessButton)
                     .accessibilityLabel("Actions for \(device.identity.displayName)")
@@ -397,7 +393,7 @@ struct F01ConnectionSettingsView: View {
                         action: { permissions.openAccessibility() }
                     )
 
-                    Divider()
+                    SettingsDivider(inset: 0)
 
                     permissionRow(
                         title: "Screen Recording",
@@ -425,13 +421,13 @@ struct F01ConnectionSettingsView: View {
                         ForEach(Array(capabilities.enumerated()), id: \.element.id) { index, capability in
                             capabilityRow(capability)
                             if index < capabilities.count - 1 {
-                                Divider()
+                                SettingsDivider(inset: 0)
                             }
                         }
                     }
                 } else {
                     Label("No host capabilities are published yet.", systemImage: "circle.dashed")
-                        .font(.callout)
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -449,14 +445,14 @@ struct F01ConnectionSettingsView: View {
                 let apps = service.installedControlApps
                 if apps.isEmpty {
                     Label("No control apps are installed yet.", systemImage: "square.grid.2x2")
-                        .font(.callout)
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.secondary)
                 } else {
                     VStack(spacing: 0) {
                         ForEach(Array(apps.enumerated()), id: \.element.manifest.id) { index, app in
                             installedAppRow(app)
                             if index < apps.count - 1 {
-                                Divider()
+                                SettingsDivider(inset: 0)
                             }
                         }
                     }
@@ -470,7 +466,7 @@ struct F01ConnectionSettingsView: View {
             DisclosureGroup(isExpanded: $advancedActionsExpanded) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Reset removes ordinary connection settings and secure pairing records. It does not remove the SwitchinTosh app.")
-                        .font(.caption)
+                        .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
 
@@ -482,7 +478,7 @@ struct F01ConnectionSettingsView: View {
                 .padding(.top, 12)
             } label: {
                 Label("Advanced connection actions", systemImage: "gearshape")
-                    .font(.body.weight(.semibold))
+                    .font(.system(size: 14, weight: .bold))
             }
         }
     }
@@ -496,14 +492,14 @@ struct F01ConnectionSettingsView: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: granted ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                 .foregroundStyle(granted ? .green : .orange)
-                .font(.body.weight(.semibold))
+                .font(.system(size: 14, weight: .bold))
                 .frame(width: 20)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.callout.weight(.medium))
+                    .font(.system(size: 13, weight: .semibold))
                 Text(detail)
-                    .font(.caption)
+                    .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -512,7 +508,7 @@ struct F01ConnectionSettingsView: View {
 
             if granted {
                 Text("Granted")
-                    .font(.caption.weight(.medium))
+                    .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.secondary)
             } else {
                 Button("Open Settings", action: action)
@@ -530,12 +526,12 @@ struct F01ConnectionSettingsView: View {
                 .foregroundStyle(capability.availability == .available ? .green : .secondary)
 
             Text(capability.title)
-                .font(.callout)
+                .font(.system(size: 13, weight: .medium))
 
             Spacer(minLength: 12)
 
             Text(capability.availability.label)
-                .font(.caption)
+                .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(.secondary)
         }
         .padding(.vertical, 5)
@@ -549,7 +545,7 @@ struct F01ConnectionSettingsView: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(app.manifest.displayName)
-                    .font(.callout.weight(.medium))
+                    .font(.system(size: 13, weight: .semibold))
                 Text("Version \(app.installedVersion.major).\(app.installedVersion.minor).\(app.installedVersion.patch)")
                     .font(.caption.monospaced())
                     .foregroundStyle(.secondary)
@@ -558,7 +554,7 @@ struct F01ConnectionSettingsView: View {
             Spacer(minLength: 12)
 
             Text(app.state.rawValue.capitalized)
-                .font(.caption.weight(.medium))
+                .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(app.state == .active ? .green : .secondary)
         }
         .padding(.vertical, 5)
@@ -572,7 +568,7 @@ struct F01ConnectionSettingsView: View {
                 .foregroundStyle(accent)
         case .initials:
             Text(String(icon.value.prefix(2)))
-                .font(.caption.weight(.bold))
+                .font(.system(size: 11.5, weight: .heavy))
                 .foregroundStyle(accent)
         case .asset:
             Image(icon.value)
@@ -584,9 +580,9 @@ struct F01ConnectionSettingsView: View {
     private func sectionHeader(_ title: String, detail: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.title3.weight(.semibold))
+                .font(.system(size: 17, weight: .bold))
             Text(detail)
-                .font(.callout)
+                .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -595,7 +591,7 @@ struct F01ConnectionSettingsView: View {
     private func metadata(title: String, value: String, monospaced: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title.uppercased())
-                .font(.caption.weight(.semibold))
+                .font(.system(size: 11.5, weight: .bold))
                 .tracking(0.8)
                 .foregroundStyle(.secondary)
             Text(value)
@@ -609,7 +605,7 @@ struct F01ConnectionSettingsView: View {
 
     private func statusBadge(title: String, symbol: String, tint: Color) -> some View {
         Label(title, systemImage: symbol)
-            .font(.caption.weight(.semibold))
+            .font(.system(size: 11.5, weight: .bold))
             .foregroundStyle(tint)
             .padding(.horizontal, 9)
             .padding(.vertical, 5)
@@ -622,7 +618,7 @@ struct F01ConnectionSettingsView: View {
 
     private func resultMessage(_ text: String) -> some View {
         Label(text, systemImage: "info.circle")
-            .font(.callout)
+            .font(.system(size: 13, weight: .medium))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 4)
     }
@@ -632,11 +628,8 @@ struct F01ConnectionSettingsView: View {
     ) -> some View {
         content()
             .padding(18)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(Color.primary.opacity(0.09), lineWidth: 1)
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .settingsCard()
     }
 
     private func beginPairing() {

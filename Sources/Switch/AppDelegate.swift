@@ -91,9 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { self?.showSettings() }
         }
 
-        SwitchPreferences.shared.$appearance
-            .sink { NSApp.appearance = $0.nsAppearance }
-            .store(in: &cancellables)
+        NSApp.appearance = NSAppearance(named: .darkAqua)
         // present() sizes the panel, so settings changes need no resize here.
         SwitchPreferences.shared.$showThumbnails
             .dropFirst()
@@ -297,17 +295,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showOnboarding() {
         guard let onboardingModel else { return }
         if onboardingWindow == nil {
-            let host = NSHostingController(rootView: OnboardingView().environmentObject(onboardingModel))
+            let host = NSHostingView(rootView: OnboardingView().environmentObject(onboardingModel))
             let win = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 440, height: 260),
-                styleMask: [.titled, .closable],
+                contentRect: NSRect(x: 0, y: 0, width: 520, height: 470),
+                styleMask: [.titled, .closable, .fullSizeContentView],
                 backing: .buffered,
                 defer: false
             )
-            win.title = "SwitchinTosh"
-            win.contentViewController = host
+            MainActor.assumeIsolated { SettingsWindow.applyGlassChrome(to: win) }
+            win.contentView = host
             win.center()
-            win.isReleasedWhenClosed = false
             win.delegate = self
             onboardingWindow = win
         }

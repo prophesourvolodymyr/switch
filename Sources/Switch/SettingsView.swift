@@ -1,113 +1,97 @@
 import AppKit
 import SwiftUI
 
-private enum SettingsTab: String, CaseIterable, Identifiable {
-    case general, picker, iphone, permissions, appearance, about
-    var id: String { rawValue }
-    var label: String {
-        switch self {
-        case .iphone: return "Connect iPhone"
-        default: return rawValue.capitalized
-        }
-    }
-}
-
+/// Rows now share one glass card per group, so the old per-row backing is a no-op.
 struct SettingsRowBackground: View {
-    var body: some View {
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(Color(nsColor: .controlBackgroundColor).opacity(0.5))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(Color.primary.opacity(0.06), lineWidth: 1)
-            )
-    }
+    var body: some View { Color.clear }
 }
 
 struct SettingsView: View {
+    let page: SettingsPage
     let hostService: ControlHostService?
     @StateObject private var model = SettingsModel()
     @ObservedObject private var prefs = SwitchPreferences.shared
     @State private var rejectMessage: String?
-    @State private var tab: SettingsTab = .general
     @State private var draggedApp: String?
     @State private var openWindows: [WindowInfo] = []
 
-    init(hostService: ControlHostService? = nil) {
+    init(page: SettingsPage = .general, hostService: ControlHostService? = nil) {
+        self.page = page
         self.hostService = hostService
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            tabBar
-            Divider().opacity(0.5)
-            Group {
-                switch tab {
-                case .general:     generalTab
-                case .picker:      pickerTab
-                case .iphone:      connectionTab
-                case .permissions: PermissionsTabView()
-                case .appearance:  appearanceTab
-                case .about:       AboutView()
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        switch page {
+        case .general:
+            layout { generalSections }
+        case .picker:
+            layout { pickerSections }
+                .onAppear(perform: loadOpenWindows)
+        case .shortcuts:
+            layout { shortcutsSections }
+        case .appearance:
+            layout { appearanceSections }
+        case .iphone:
+            layout { connectionSection }
+        case .permissions:
+            layout { PermissionsSettingsContent() }
+        case .about:
+            layout { AboutSettingsContent() }
+        case .marketplace:
+            EmptyView()
         }
-        .frame(minWidth: 500, maxWidth: .infinity, minHeight: 400, maxHeight: .infinity)
     }
 
-    private var tabBar: some View {
-        HStack(spacing: 4) {
-            ForEach(SettingsTab.allCases) { t in
-                Button {
-                    tab = t
-                } label: {
-                    Text(t.label)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(tab == t ? prefs.accent.color : .secondary)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
-                        .background(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(tab == t ? prefs.accent.color.opacity(0.14) : Color.clear)
-                        )
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(tab == t ? .isSelected : [])
-            }
-            Spacer()
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+    private func layout<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        SettingsPageLayout(title: page.title, subtitle: page.subtitle) { content() }
     }
 
-    // MARK: - Tabs
+    // MARK: - Pages
 
-    private var connectionTab: some View {
-        Group {
-            if let hostService {
-                F01ConnectionSettingsView(
-                    service: hostService,
-                    launchAtLogin: Binding(
-                        get: { model.launchAtLogin },
-                        set: { model.setLaunchAtLogin($0) }
-                    )
+    @ViewBuilder
+    private var connectionSection: some View {
+        if let hostService {
+            F01ConnectionSettingsView(
+                service: hostService,
+                launchAtLogin: Binding(
+                    get: { model.launchAtLogin },
+                    set: { model.setLaunchAtLogin($0) }
                 )
-            } else {
-                Text("The Mac host service is unavailable.")
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
+            )
+        } else {
+            SettingsEmptyState(
+                symbol: "iphone.slash",
+                title: "Host service unavailable",
+                detail: "The Mac host isn't running. Quit and reopen SwitchinTosh."
+            )
         }
     }
 
-    private var generalTab: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                section("Startup") {
-                    toggleRow("Launch Switch at login",
+    @ViewBuilder
+    private var generalSections: some View {
+        section("Startup") {
+            toggleRow("Launch SwitchinTosh at login",
                               "Run automatically when you sign in to your Mac.",
                               Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
                 }
+
+        section("SwitchinTosh") {
+            VStack(spacing: 0) {
+                toggleRow("Hide menu bar icon",
+                          "Open Settings with ⌘, in the picker, or by opening SwitchinTosh again.",
+                          $prefs.hideMenuBarIcon)
+                SettingsDivider(inset: SettingsStyle.rowInset)
+                row(title: "Quit SwitchinTosh",
+                    detail: "Relaunch any time from Spotlight or your Applications folder.") {
+                    Button("Quit") { NSApp.terminate(nil) }
+                        .buttonStyle(SettingsPillButtonStyle(destructive: true, height: 28))
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var shortcutsSections: some View {
 
                 section("Hotkeys") {
                     VStack(alignment: .leading, spacing: 12) {
@@ -125,102 +109,77 @@ struct SettingsView: View {
                                   detail: "Turns sticky mode on or off for the main hotkeys.")
                         if let msg = rejectMessage {
                             Text(msg)
-                                .font(.system(size: 11))
+                                .font(.system(size: 11.5, weight: .medium))
                                 .foregroundStyle(.red)
                         }
                         HStack {
                             Text("Sticky: ⌘W/Q/H · Hold: ⇧⌘W/Q/H · ⇧ reverse")
-                                .font(.system(size: 11))
+                                .font(.system(size: 11.5, weight: .medium))
                                 .foregroundStyle(.secondary)
                             Spacer()
                             Button("Reset") {
                                 rejectMessage = nil
                                 model.resetHotkeys()
                             }
-                            .controlSize(.small)
+                            .buttonStyle(SettingsPillButtonStyle(height: 26))
                         }
                         .padding(.top, 4)
                     }
                     .padding(14)
-                    .background(SettingsRowBackground())
                 }
-
-                section("Updates") {
-                    toggleRow("Check for updates automatically",
-                              "Look for new versions in the background and offer to install them. Turn off if you update through Homebrew.",
-                              Binding(get: { model.autoUpdateCheck }, set: { model.setAutoUpdateCheck($0) }))
-                }
-
-                section("Switch") {
-                    VStack(spacing: 0) {
-                        toggleRow("Hide menu bar icon",
-                                  "Open Settings with ⌘, in the picker, or by opening Switch again.",
-                                  $prefs.hideMenuBarIcon)
-                        Divider().opacity(0.4)
-                        row(title: "Quit Switch",
-                            detail: "Relaunch any time from Spotlight or your Applications folder.") {
-                            Button("Quit") { NSApp.terminate(nil) }
-                                .controlSize(.small)
-                        }
-                    }
-                }
-            }
-            .padding(24)
-        }
     }
 
-    private var pickerTab: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
+    @ViewBuilder
+    private var pickerSections: some View {
                 section("Behavior") {
                     VStack(spacing: 0) {
                         toggleRow("Sticky picker",
                                   "Release ⌘ to leave the picker open. Return to switch, Esc to cancel.",
                                   $prefs.stickyMode)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Keyboard only",
                                   "Ignore mouse hover and click while the picker is open.",
                                   $prefs.disableMouse)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Click only",
                                   "Ignore mouse hover while the picker is open. Click a window to pick it.",
                                   $prefs.clickOnly)
                             .inert(prefs.disableMouse)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Vim navigation",
                                   "Use H J K L to move the selection; ⇧⌘H hides. Turns off type to filter and home row keys.",
                                   $prefs.vimNavigation)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Home row keys",
                                   "Pick the first nine windows with A S D F G J K L ; as well as 1-9. Turns off type to filter and Vim navigation.",
                                   $prefs.homeRowSelection)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Type to filter",
                                   prefs.vimNavigation || prefs.homeRowSelection
                                     ? "Turn this on to filter windows by typing. Turns off Vim navigation and home row keys."
                                     : "Filter windows by typing while the picker is open. When disabled, ⌘W/⌘Q/⌘H work directly.",
                                   $prefs.typeToFilter)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Static order",
                                   "Keep windows in the same spot every time instead of sorting by recent use.",
                                   $prefs.staticOrder)
                         if prefs.staticOrder {
-                            Divider().opacity(0.4)
+                            SettingsDivider(inset: SettingsStyle.rowInset)
                             appOrderList
                         }
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Only windows on the picker's display",
                                   "List windows on the display the picker opens on (see Show picker on), not every display.",
                                   $prefs.currentDisplayOnly)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Move the cursor to the window",
                                   "Jump the pointer to the chosen window when it sits on another display.",
                                   $prefs.moveCursorToWindow)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Hide minimized and hidden windows",
                                   "Leave out windows that are minimized to the Dock or belong to hidden apps.",
                                   $prefs.hideMinimizedWindows)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Include apps with no windows",
                                   "Show running Dock apps that don't currently have any windows. Picking one activates the app.",
                                   $prefs.includeWindowlessApps)
@@ -255,17 +214,15 @@ struct SettingsView: View {
                 titleExclusionSection
 
                 includedAppsSection
-            }
-            .padding(24)
+    }
+
+    private func loadOpenWindows() {
+        if let snap = WindowStore.shared.current {
+            openWindows = snap.windows.allWindows
+            if snap.age < 3 { return }
         }
-        .onAppear {
-            if let snap = WindowStore.shared.current {
-                openWindows = snap.windows.allWindows
-                if snap.age < 3 { return }
-            }
-            WindowStore.shared.refresh { snap in
-                openWindows = snap.windows.allWindows
-            }
+        WindowStore.shared.refresh { snap in
+            openWindows = snap.windows.allWindows
         }
     }
 
@@ -275,15 +232,15 @@ struct SettingsView: View {
                 sliderRow("Picker activation delay",
                           "Hold the hotkey this long before the picker appears. A quick tap switches to your previous window without showing it. \(Int(prefs.pickerActivationDelay))ms",
                           value: $prefs.pickerActivationDelay, in: 0...300, step: 10)
-                Divider().opacity(0.4)
+                SettingsDivider(inset: SettingsStyle.rowInset)
                 toggleRow("Reverse with Shift tap",
                           "While holding the hotkey, press Shift to step backward, or hold it to keep going. ⇧-Tab still works too.",
                           $prefs.shiftTapReverses)
-                Divider().opacity(0.4)
+                SettingsDivider(inset: SettingsStyle.rowInset)
                 toggleRow("Reverse with ⌘`",
                           "While the picker is open, ⌘` steps backward.",
                           $prefs.backtickReverses)
-                Divider().opacity(0.4)
+                SettingsDivider(inset: SettingsStyle.rowInset)
                 row(title: "Show picker on",
                     detail: "Mouse: the screen under the cursor. Active: the screen with the focused window. Primary: your main display.") {
                     Picker("Show picker on", selection: $prefs.pickerDisplay) {
@@ -317,8 +274,12 @@ struct SettingsView: View {
                 }
             }
             .padding(14)
-            .background(prefs.backgroundBlur.material)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background {
+                BlackGlassSurface(
+                    shape: RoundedRectangle(cornerRadius: 10, style: .continuous),
+                    hold: prefs.backgroundBlur.glassHold
+                )
+            }
             .padding(18)
         }
         .frame(maxWidth: .infinity)
@@ -332,7 +293,7 @@ struct SettingsView: View {
                 toggleRow("Show cross-Space windows",
                           "Include windows on other Spaces. Picking one takes you to it.",
                           $prefs.showCrossSpace)
-                Divider().opacity(0.4)
+                SettingsDivider(inset: SettingsStyle.rowInset)
                 toggleRow("Mix by recent use",
                           "Sort all windows together by recency instead of grouping by Space.",
                           $prefs.mruMixSpaces)
@@ -361,11 +322,11 @@ struct SettingsView: View {
         let apps = orderedPickerApps()
         return VStack(alignment: .leading, spacing: 6) {
             Text("Drag to reorder. Unranked apps fall to the bottom alphabetically.")
-                .font(.system(size: 11))
+                .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(.secondary)
             if apps.isEmpty {
                 Text("No windows open right now.")
-                    .font(.system(size: 11))
+                    .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.tertiary)
             } else {
                 VStack(spacing: 2) {
@@ -394,7 +355,7 @@ struct SettingsView: View {
         HStack(spacing: 8) {
             Image(systemName: "line.3.horizontal")
                 .foregroundStyle(.tertiary)
-                .font(.system(size: 11))
+                .font(.system(size: 11.5, weight: .medium))
             if let icon = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName == name })?.icon {
                 Image(nsImage: icon).resizable().frame(width: 18, height: 18)
             }
@@ -441,11 +402,11 @@ struct SettingsView: View {
         section(title) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(caption)
-                    .font(.system(size: 11))
+                    .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.secondary)
                 if items.wrappedValue.isEmpty {
                     Text(emptyText)
-                        .font(.system(size: 11))
+                        .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(.tertiary)
                         .padding(.vertical, 4)
                 } else {
@@ -469,7 +430,7 @@ struct SettingsView: View {
                 }
                 TextField(placeholder, text: draft)
                     .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 11))
+                    .font(.system(size: 11.5, weight: .medium))
                     .frame(width: 260)
                     .onSubmit {
                         let t = draft.wrappedValue.trimmingCharacters(in: .whitespaces)
@@ -479,7 +440,6 @@ struct SettingsView: View {
                     }
             }
             .padding(14)
-            .background(SettingsRowBackground())
         }
     }
 
@@ -487,11 +447,11 @@ struct SettingsView: View {
         section(title) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(caption)
-                    .font(.system(size: 11))
+                    .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.secondary)
                 if apps.wrappedValue.isEmpty {
                     Text(emptyText)
-                        .font(.system(size: 11))
+                        .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(.tertiary)
                         .padding(.vertical, 4)
                 } else {
@@ -522,7 +482,6 @@ struct SettingsView: View {
                 .fixedSize()
             }
             .padding(14)
-            .background(SettingsRowBackground())
         }
     }
 
@@ -581,9 +540,8 @@ struct SettingsView: View {
         appInfo(for: bid).name.lowercased()
     }
 
-    private var appearanceTab: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
+    @ViewBuilder
+    private var appearanceSections: some View {
                 section("Accent") {
                     VStack(alignment: .leading, spacing: 14) {
                         HStack(spacing: 14) {
@@ -600,46 +558,25 @@ struct SettingsView: View {
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.secondary)
                         Text("Accent shows up in the selection highlight and across this Settings window.")
-                            .font(.system(size: 11))
+                            .font(.system(size: 11.5, weight: .medium))
                             .foregroundStyle(.secondary)
                     }
                     .padding(14)
-                    .background(SettingsRowBackground())
-                }
-
-                section("Theme") {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Picker("Theme", selection: $prefs.appearance) {
-                            ForEach(SwitchPreferences.Appearance.allCases) { a in
-                                Text(a.label).tag(a)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        Text("Light or dark for the picker and this window, or follow the system.")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(14)
-                    .background(SettingsRowBackground())
                 }
 
                 section("Background") {
                     VStack(alignment: .leading, spacing: 12) {
-                        Picker("Background", selection: $prefs.backgroundBlur) {
-                            ForEach(SwitchPreferences.BackgroundBlur.allCases) { b in
-                                Text(b.label).tag(b)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
+                        SettingsPillPicker(
+                            options: SwitchPreferences.BackgroundBlur.allCases,
+                            selection: $prefs.backgroundBlur,
+                            title: { $0.label }
+                        )
                         blurPreview
-                        Text("How much the desktop blurs through the picker background.")
-                            .font(.system(size: 11))
+                        Text("How solid the dark glass behind the picker is. Lighter lets more of the desktop through.")
+                            .font(.system(size: 11.5, weight: .medium))
                             .foregroundStyle(.secondary)
                     }
                     .padding(14)
-                    .background(SettingsRowBackground())
                 }
 
                 section("Picker") {
@@ -647,37 +584,37 @@ struct SettingsView: View {
                         toggleRow("Reduce motion",
                                   "Turn off picker fade, selection movement, and other switcher animations.",
                                   $prefs.disableAnimations)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Show key hints",
                                   "Label the first nine windows with the key that picks them.",
                                   $prefs.showNumberKeyHints)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Show thumbnails",
                                   "Capture window previews. Turn off to run without Screen Recording.",
                                   $prefs.showThumbnails)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Show stoplights on thumbnails",
                                   "Red/yellow/green buttons to close, minimize, or zoom each window. ⌘W closes the selected window either way.",
                                   $prefs.showStoplights)
                             .inert(prefs.disableMouse)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Show quit button",
                                   "A purple button next to the stoplights that quits the window's app.",
                                   $prefs.showQuitButton)
                             .inert(!prefs.showStoplights || prefs.disableMouse)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Show hint strip",
                                   "Keyboard shortcut hints at the bottom of the picker.",
                                   $prefs.showHintStrip)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Show window count",
                                   "The number of windows in the top right of the picker.",
                                   $prefs.showWindowCount)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Show notification badges",
                                   "The count from each app's Dock icon, on its icon in the picker.",
                                   $prefs.showDockBadges)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Show window title first",
                                   "Put the window title ahead of the app name in each tile and row.",
                                   $prefs.showTitleFirst)
@@ -689,17 +626,17 @@ struct SettingsView: View {
                         toggleRow("Vertical list",
                                   "One window per row instead of a grid.",
                                   $prefs.verticalList)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Show top header",
                                   "Filter text and window count at the top of the picker.",
                                   $prefs.verticalShowHeader)
                             .inert(!prefs.verticalList)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Show preview",
                                   "Window thumbnail at the trailing edge of each row, here and in the Spaces picker.",
                                   $prefs.verticalShowPreview)
                             .inert(!prefs.showThumbnails)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Show stoplights",
                                   "Close/minimize/zoom buttons inside each row.",
                                   $prefs.verticalShowStoplights)
@@ -712,24 +649,24 @@ struct SettingsView: View {
                         intSliderRow("Columns", "Number of columns in the grid view. \(prefs.gridColumns)",
                                      value: $prefs.gridColumns, in: 3...6)
                             .inert(prefs.verticalList)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         intSliderRow("Grid rows", "Rows visible at once in the grid view. \(prefs.maxGridRows)",
                                      value: $prefs.maxGridRows, in: 2...10)
                             .inert(prefs.verticalList)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         intSliderRow("List rows", "Rows visible at once in the list view and the Spaces picker. \(prefs.maxListRows)",
                                      value: $prefs.maxListRows, in: 4...20)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         sliderRow("Panel width", panelWidthDetail, value: $prefs.panelWidthScale,
                                   in: SwitchPreferences.minPanelWidthScale...SwitchPreferences.maxPanelWidthScale, step: 0.05)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         sliderRow("Thumbnail size", "Height of each window preview. \(Int(prefs.thumbnailHeight))pt",
                                   value: $prefs.thumbnailHeight, in: 80...300, step: 5)
                             .inert(prefs.verticalList || !prefs.showThumbnails)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         sliderRow("App icon size", "Size of the app icon on each tile and list row. \(Int(prefs.appIconSize))pt",
                                   value: $prefs.appIconSize, in: 20...48, step: 2)
-                        Divider().opacity(0.4)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         row(title: "Reset sizing",
                             detail: "Restore panel width, columns, rows, thumbnail size, and app icon size.") {
                             Button("Reset") {
@@ -740,9 +677,6 @@ struct SettingsView: View {
                     }
                 }
 
-            }
-            .padding(24)
-        }
     }
 
     // MARK: - Building blocks
@@ -751,7 +685,7 @@ struct SettingsView: View {
         row(title: title, detail: detail) {
             Slider(value: value, in: range, step: step) { Text(title) }
                 .labelsHidden()
-                .frame(width: 140)
+                .frame(width: 170)
                 .tint(prefs.accent.color)
         }
     }
@@ -764,42 +698,19 @@ struct SettingsView: View {
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(prefs.accent.color)
-                    .frame(width: 5, height: 5)
-                Text(title.uppercased())
-                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                    .tracking(1.4)
-                    .foregroundStyle(.secondary)
-            }
+        SettingsSection(title: title) {
             content()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .settingsCard()
         }
     }
 
     private func row<Trailing: View>(title: String, detail: String, @ViewBuilder trailing: () -> Trailing) -> some View {
-        HStack(alignment: .center, spacing: 14) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.system(size: 13, weight: .medium))
-                Text(detail)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 8)
-            trailing()
-        }
-        .padding(14)
-        .background(SettingsRowBackground())
+        SettingsRow(title: title, detail: detail) { trailing() }
     }
 
     private func toggleRow(_ title: String, _ detail: String, _ isOn: Binding<Bool>) -> some View {
-        row(title: title, detail: detail) {
-            Toggle(title, isOn: isOn)
-                .labelsHidden().toggleStyle(.switch)
-                .tint(prefs.accent.color)
-        }
+        SettingsToggleRow(title: title, detail: detail, isOn: isOn)
     }
 
     private func hotkeyRow(_ label: String, rows: [(String, HotkeyConfig.Slot)], detail: String? = nil) -> some View {
@@ -817,7 +728,7 @@ struct SettingsView: View {
             }
             if let detail {
                 Text(detail)
-                    .font(.system(size: 11))
+                    .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.secondary)
                     .padding(.leading, 112)
             }
@@ -827,7 +738,7 @@ struct SettingsView: View {
     private func hotkeyBindingRow(row: String, label: String, slot: HotkeyConfig.Slot) -> some View {
         HStack(spacing: 8) {
             Text(label)
-                .font(.system(size: 11))
+                .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(.secondary)
                 .frame(width: 76, alignment: .leading)
             KeyRecorderField(

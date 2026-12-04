@@ -1,97 +1,102 @@
 import SwiftUI
 
+/// First-run window: explains the one permission SwitchinTosh needs, on the same dark glass as Settings.
 struct OnboardingView: View {
     @EnvironmentObject var model: PermissionStatusModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 12) {
-                if let icon = NSImage(named: "AppIcon") {
-                    Image(nsImage: icon)
-                        .resizable()
-                        .frame(width: 56, height: 56)
+        ZStack(alignment: .topLeading) {
+            ToshBlackGlassBase(accent: model.allGranted ? ToshIconFamily.green.color : ToshIconFamily.blue.color, cutout: nil)
+            VStack(alignment: .leading, spacing: 20) {
+                header
+                SettingsGroup {
+                    SettingsRow(
+                        title: "Accessibility",
+                        detail: "Lets SwitchinTosh intercept ⌘Tab and ⌥` and raise the window you pick.",
+                        symbol: "accessibility",
+                        family: .blue
+                    ) {
+                        control(granted: model.accessibility, action: model.openAccessibility)
+                    }
+                    SettingsDivider()
+                    SettingsRow(
+                        title: "Screen Recording",
+                        detail: "Optional. Live thumbnails of your windows.",
+                        symbol: "rectangle.dashed.badge.record",
+                        family: .rose
+                    ) {
+                        control(granted: model.screenCapture, action: model.openScreenCapture)
+                    }
                 }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Switch")
-                        .font(.system(size: 16, weight: .semibold))
-                    Text(model.requiresScreenCapture ? "Accessibility is required; Screen Recording adds thumbnails." : "One permission before you can switch windows.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
+                footer
+                Spacer(minLength: 0)
             }
+            .padding(.horizontal, 28)
+            .padding(.top, SettingsStyle.titleBarZone)
+            .padding(.bottom, 24)
+        }
+        .frame(width: 520, height: 470)
+        .environment(\.settingsAccent, ToshIconFamily.blue.color)
+        .toshSurfaceMode(reduceTransparency: false, reducedMotion: false)
+        .preferredColorScheme(.dark)
+        .onAppear { model.startPolling() }
+        .onDisappear { model.stopPolling() }
+    }
 
-            VStack(spacing: 8) {
-                row(
-                    name: "Accessibility",
-                    detail: "Lets Switch intercept ⌘-Tab and ⌥-`.",
-                    granted: model.accessibility,
-                    open: model.openAccessibility
-                )
-                row(
-                    name: "Screen Recording",
-                    detail: "Optional: live thumbnails of your windows.",
-                    granted: model.screenCapture,
-                    open: model.openScreenCapture
-                )
+    private var header: some View {
+        HStack(spacing: 14) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 56, height: 56)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Welcome to SwitchinTosh")
+                    .font(.system(size: 24, weight: .heavy))
+                    .foregroundStyle(.white)
+                Text(model.requiresScreenCapture
+                     ? "Accessibility is required. Screen Recording adds thumbnails."
+                     : "One permission before you can switch windows.")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(SettingsStyle.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
 
-            HStack {
-                if model.allGranted {
-                    Label("Ready. Hold ⌘-Tab to switch windows.",
-                          systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                        .font(.system(size: 12, weight: .medium))
-                } else {
-                    Text("Click Open Settings, then toggle Switch on. This window updates automatically.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
+    @ViewBuilder
+    private var footer: some View {
+        if model.allGranted {
+            HStack(spacing: 8) {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(SettingsStyle.good)
+                Text("Ready. Hold ⌘Tab to switch windows.")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(.white)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Open Settings, then turn SwitchinTosh on. This window updates by itself.")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(SettingsStyle.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 if model.accessibility && model.requiresScreenCapture && !model.screenCapture {
                     Button("Continue without thumbnails") {
                         SwitchPreferences.shared.showThumbnails = false
                         model.refresh()
                     }
-                    .controlSize(.small)
+                    .buttonStyle(SettingsPillButtonStyle(height: 28))
                 }
             }
         }
-        .padding(20)
-        .frame(width: 440)
-        .onAppear { model.startPolling() }
-        .onDisappear { model.stopPolling() }
     }
 
-    private func row(name: String, detail: String, granted: Bool, open: @escaping () -> Void) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: granted ? "checkmark.circle.fill" : "circle.dashed")
-                .font(.system(size: 18))
-                .foregroundStyle(granted ? Color.green : Color.secondary)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(name).font(.system(size: 13, weight: .medium))
-                Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)
-            }
-            Spacer()
-            Button(granted ? "Granted" : "Open Settings", action: open)
-                .disabled(granted)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor))
-        )
-    }
-}
-
-/// Settings' Permissions tab: the onboarding rows with their own polling model.
-struct PermissionsTabView: View {
-    @StateObject private var perms = PermissionStatusModel()
-
-    var body: some View {
-        ScrollView {
-            OnboardingView().environmentObject(perms).padding(24)
+    @ViewBuilder
+    private func control(granted: Bool, action: @escaping () -> Void) -> some View {
+        if granted {
+            SettingsChip(label: "Granted", symbol: "checkmark", tint: SettingsStyle.good)
+        } else {
+            Button("Open Settings", action: action)
+                .buttonStyle(SettingsPillButtonStyle(prominent: true, height: 28))
         }
     }
 }

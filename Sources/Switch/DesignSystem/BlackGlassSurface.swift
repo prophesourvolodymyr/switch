@@ -1,0 +1,45 @@
+import SwiftUI
+
+struct BlackGlassSurface<S: Shape>: View {
+    let shape: S
+    var hold: CGFloat = SwitchTheme.BlackGlass.windowHold
+    var featherEnd: CGFloat = SwitchTheme.BlackGlass.windowFeatherEnd
+    var tint: Color = SwitchTheme.BlackGlass.tint
+    var edge: VerticalEdge = .bottom
+    var readability: CGFloat = SwitchTheme.BlackGlass.windowReadability
+    var lift: Double = SwitchTheme.BlackGlass.lift
+    var forceOpaque = false
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        let profile = BlackGlassProfile(hold: hold, featherEnd: featherEnd, readability: readability, lift: lift)
+        let opaque = forceOpaque || reduceTransparency || contrast == .increased
+        let from: UnitPoint = edge == .bottom ? .bottom : .top
+        let to: UnitPoint = edge == .bottom ? .top : .bottom
+        ZStack {
+            if opaque {
+                shape.fill(SwitchTheme.BlackGlass.graphite)
+                shape.stroke(Color.white.opacity(contrast == .increased ? 0.32 : 0.14), lineWidth: contrast == .increased ? 2 : 1)
+            } else {
+                BlackGlassLayer(shape: shape, tint: tint)
+                shape
+                    .fill(Color.black)
+                    .mask(LinearGradient(stops: profile.bodyStops(), startPoint: from, endPoint: to))
+                if profile.hasBand {
+                    shape
+                        .fill(Color.black)
+                        .mask(LinearGradient(stops: profile.bandStops(), startPoint: from, endPoint: to))
+                }
+                if profile.hasLift {
+                    shape
+                        .fill(LinearGradient(stops: profile.liftStops(), startPoint: from, endPoint: to))
+                        .blendMode(.plusLighter)
+                }
+                SpecularRim(shape: shape, edge: edge, hold: hold, increasedContrast: false)
+            }
+        }
+        .clipShape(shape)
+        .accessibilityHidden(true)
+    }
+}

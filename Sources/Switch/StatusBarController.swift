@@ -82,5 +82,5 @@ final class StatusBarController {
 
     @objc private func openSettings() { showSettings() }
 
-    @objc private func openAbout() { AboutWindow.shared.show() }
+    @objc private func openAbout() { SettingsWindow.shared.show(page: .about) }
 }
