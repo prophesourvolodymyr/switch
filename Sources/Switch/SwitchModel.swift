@@ -130,7 +130,8 @@ final class SwitchModel: ObservableObject {
         armReverse = style.reverse
         quitPIDs.removeAll()
         filterText = ""
-        browserTabs = BrowserTabs.snapshot()
+        browserTabs = browserTabs.filter { BrowserTabs.isRunning($0) }
+        refreshBrowserTabs(for: gen)
         pointerWindowID = nil
         let frontApp = NSWorkspace.shared.frontmostApplication
         armFrontmostPID = frontApp?.processIdentifier
@@ -550,8 +551,16 @@ final class SwitchModel: ObservableObject {
     }
 
     func activateBrowserTab(_ tab: BrowserTab) {
-        BrowserTabs.activate(tab)
+        DispatchQueue.global(qos: .userInitiated).async { BrowserTabs.activate(tab) }
         if let cancelAndDismiss { cancelAndDismiss() } else { cancel() }
+    }
+
+    /// Never block arm(): osascript per browser takes hundreds of ms, and waiting on it pumps the run loop.
+    private func refreshBrowserTabs(for gen: Int) {
+        BrowserTabs.refresh { [weak self] tabs in
+            guard let self, self.armGeneration == gen, self.visible else { return }
+            self.browserTabs = tabs
+        }
     }
 
     func cancel() {
@@ -559,7 +568,6 @@ final class SwitchModel: ObservableObject {
         windows = []
         thumbnails = [:]
         filterText = ""
-        browserTabs = []
         refreshTimer?.invalidate()
         refreshTimer = nil
         thumbnailTask?.cancel()

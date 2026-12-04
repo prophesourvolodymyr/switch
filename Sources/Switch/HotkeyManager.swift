@@ -580,6 +580,16 @@ final class HotkeyManager {
         stateLock.unlock()
     }
 
+    /// Watchdog path: an arm whose picker never showed. A young arm is left alone, because main may still be
+    /// inside model.arm() and the picker is about to appear.
+    func clearOrphanedArm(olderThan seconds: TimeInterval = 2) {
+        stateLock.lock()
+        if armGen == shownArmGen, let at = armedAt, Date().timeIntervalSince(at) > seconds {
+            clearArmedLocked()
+        }
+        stateLock.unlock()
+    }
+
     func setSuspended(_ value: Bool) {
         stateLock.lock()
         suspended = value

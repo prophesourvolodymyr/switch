@@ -155,7 +155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard let hotkey = self.hotkey, let model = self.model else { return }
                 guard hotkey.isArmed else { return }
                 if !model.visible {
-                    hotkey.clearShownArm()
+                    hotkey.clearOrphanedArm()
                 } else {
                     hotkey.recoverIfReleaseWasMissed()
                 }

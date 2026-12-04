@@ -43,6 +43,32 @@ enum BrowserTabs {
         }
     }
 
+    private static let lock = NSLock()
+    private static var inFlight = false
+    private static var latest: (@MainActor ([BrowserTab]) -> Void)?
+
+    static func isRunning(_ tab: BrowserTab) -> Bool {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: tab.bundleID).isEmpty
+    }
+
+    /// Off the main thread. One sweep at a time; the newest caller gets the result.
+    static func refresh(_ completion: @escaping @MainActor ([BrowserTab]) -> Void) {
+        lock.lock()
+        latest = completion
+        if inFlight { lock.unlock(); return }
+        inFlight = true
+        lock.unlock()
+        DispatchQueue.global(qos: .userInitiated).async {
+            let tabs = snapshot()
+            lock.lock()
+            let handler = latest
+            latest = nil
+            inFlight = false
+            lock.unlock()
+            if let handler { Task { @MainActor in handler(tabs) } }
+        }
+    }
+
     @discardableResult
     static func activate(_ tab: BrowserTab) -> Bool {
         guard let browser = browsers.first(where: { $0.bundleID == tab.bundleID }) else { return false }
@@ -92,10 +118,15 @@ enum BrowserTabs {
         process.standardError = Pipe()
         do {
             try process.run()
+            // A browser with hundreds of tabs can take seconds; never wait more than a few.
+            let killer = DispatchWorkItem { if process.isRunning { process.terminate() } }
+            DispatchQueue.global().asyncAfter(deadline: .now() + 3, execute: killer)
+            // Drain before waiting: output past the pipe buffer would otherwise block osascript forever.
+            let data = output.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()
+            killer.cancel()
             guard process.terminationStatus == 0 else { return nil }
-            let text = String(data: output.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-            return text.split(whereSeparator: \.isNewline).map(String.init)
+            return String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline).map(String.init)
         } catch {
             return nil
         }
