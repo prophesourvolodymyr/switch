@@ -3,7 +3,6 @@ import SwiftUI
 /// Numbers the panel sizer shares with the view, or whole-row sizing clips.
 enum PickerLayout {
     static let headerHeight: CGFloat = 26
-    static let hintStripHeight: CGFloat = 31
     static let listRowSpacing: CGFloat = 4
     static let listBottomPadding: CGFloat = 10
     /// Without a header the list keeps a little more air at the top.
@@ -84,18 +83,6 @@ struct SwitchView: View {
             .clipShape(Capsule())
     }
 
-    @ViewBuilder
-    private func numberHint(index: Int) -> some View {
-        if prefs.showNumberKeyHints && !isSpaceMode && index < 9 {
-            Text(prefs.homeRowSelection ? SwitchPreferences.homeRowKeys[index].uppercased() : "\(index + 1)")
-                .font(.system(size: 11, weight: .heavy, design: .rounded).monospacedDigit())
-                .foregroundStyle(.white.opacity(0.9))
-                .frame(width: 16, height: 16)
-                .background(Color.black.opacity(0.55))
-                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-        }
-    }
-
     private var showHeader: Bool { model.showsHeader }
 
     private var isSpaceMode: Bool { model.mode == .spaces }
@@ -127,14 +114,13 @@ struct SwitchView: View {
             if !model.filteredBrowserTabs.isEmpty && model.filterText.isEmpty {
                 browserTabStrip
             }
-            if prefs.showHintStrip { hintStrip }
         }
         .frame(width: model.panelSize.width, height: model.panelSize.height)
         .environment(\.colorScheme, .dark)
         .background {
             BlackGlassSurface(
                 shape: RoundedRectangle(cornerRadius: 22, style: .continuous),
-                hold: prefs.backgroundBlur.glassHold
+                look: prefs.backgroundBlur.look
             )
         }
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -167,13 +153,7 @@ struct SwitchView: View {
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.primary)
             }
-            Spacer()
-            if prefs.showWindowCount && !model.filteredWindows.isEmpty {
-                Text(isSpaceMode ? "\(model.filteredWindows.count) spaces" : "\(model.filteredWindows.count)")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.tertiary)
-                    .monospacedDigit()
-            }
+            Spacer(minLength: 0)
         }
         .padding(.horizontal, 22)
         .frame(height: PickerLayout.headerHeight)
@@ -278,53 +258,19 @@ struct SwitchView: View {
         .padding(.bottom, 8)
     }
 
-    // A narrow panel drops the optional hints rather than clip the strip.
-    private var hintStrip: some View {
-        ViewThatFits(in: .horizontal) {
-            hintRow(optional: true)
-            hintRow(optional: false)
-        }
-        .padding(.horizontal, 22)
-        .frame(height: PickerLayout.hintStripHeight)
-        .background(Color.black.opacity(0.18))
-    }
-
-    private func hintRow(optional: Bool) -> some View {
-        HStack(spacing: 18) {
-            hint("↵", isSpaceMode ? "switch space" : "switch")
-            hint(navKey, "navigate")
-            if optional && prefs.shiftTapReverses { hint("⇧", "reverse") }
-            if !isSpaceMode { hint(closeKey, "close") }
-            if optional && prefs.typeToFilter { hint("type", "filter") }
-            hint("esc", "cancel")
-            Spacer(minLength: 0)
-        }
-    }
-
-    private var navKey: String {
-        if prefs.verticalList || isSpaceMode {
-            return prefs.vimNavigation ? "↑↓ / jk" : "↑↓"
-        }
-        return prefs.vimNavigation ? "←↑↓→ / hjkl" : "←↑↓→"
-    }
-
-    private var closeKey: String {
-        (model.stickySession || !prefs.typeToFilter) ? "⌘W" : "⇧⌘W"
-    }
-
     private func stoplights(for window: WindowInfo) -> some View {
-        HStack(spacing: 4) {
-            stoplight(color: Color(red: 1.0, green: 0.36, blue: 0.34), symbol: "xmark", label: "Close window") {
+        ToshTrafficLightGroup(spacing: 5) { hovering in
+            ToshTrafficLightButton(kind: .close, diameter: 13, showsGlyph: hovering, label: "Close window") {
                 model.close(window)
             }
-            stoplight(color: Color(red: 1.0, green: 0.74, blue: 0.20), symbol: "minus", label: "Minimize") {
+            ToshTrafficLightButton(kind: .minimize, diameter: 13, showsGlyph: hovering, label: "Minimize") {
                 AXHelpers.press(kAXMinimizeButtonAttribute, of: window)
             }
-            stoplight(color: Color(red: 0.30, green: 0.78, blue: 0.34), symbol: "plus", label: "Zoom") {
+            ToshTrafficLightButton(kind: .zoom, diameter: 13, showsGlyph: hovering, label: "Zoom") {
                 AXHelpers.press(kAXZoomButtonAttribute, of: window)
             }
             if prefs.showQuitButton {
-                stoplight(color: Color(red: 0.66, green: 0.43, blue: 0.94), symbol: "power", label: "Quit \(window.appName)") {
+                ToshTrafficLightButton(kind: .quit, diameter: 13, showsGlyph: hovering, label: "Quit \(window.appName)") {
                     model.quit(window)
                 }
             }
@@ -351,42 +297,6 @@ struct SwitchView: View {
         .accessibilityLabel(isPinned ? "Unpin app" : "Pin app")
         .opacity(prefs.disableMouse ? 0 : 1)
         .allowsHitTesting(!prefs.disableMouse)
-    }
-
-    private func stoplight(color: Color, symbol: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            ZStack {
-                Circle()
-                    .fill(color)
-                    .frame(width: 12, height: 12)
-                    .shadow(color: .black.opacity(0.35), radius: 1, y: 0.5)
-                Image(systemName: symbol)
-                    .font(.system(size: 7, weight: .bold))
-                    .foregroundStyle(.black.opacity(0.55))
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-    }
-
-    private func hint(_ key: String, _ label: String) -> some View {
-        HStack(spacing: 5) {
-            Text(key)
-                .font(.system(size: 11, weight: .heavy, design: .rounded))
-                .tracking(0.4)
-                .foregroundStyle(.primary.opacity(0.85))
-                .padding(.horizontal, 5)
-                .padding(.vertical, 1)
-                .background(
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                        .fill(Color.primary.opacity(0.10))
-                )
-            Text(label)
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-        }
-        .fixedSize()
-        .help(label)
     }
 
     private var gridColumns: [GridItem] {
@@ -450,7 +360,6 @@ struct SwitchView: View {
 
             HStack(spacing: 6) {
                 let titleFirst = prefs.showTitleFirst && !window.title.isEmpty
-                numberHint(index: index)
                 Text(titleFirst ? window.title : window.appName)
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.primary)
@@ -485,7 +394,6 @@ struct SwitchView: View {
         let icon = appIcon(for: window)
 
         return HStack(spacing: 11) {
-            numberHint(index: index)
             ZStack {
                 if let icon {
                     Image(nsImage: icon)

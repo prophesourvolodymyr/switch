@@ -67,6 +67,7 @@ private struct SettingsWindowContent: View {
                         .padding(.top, 1)
                         .transition(.opacity)
                 }
+                ToshWindowControls()
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }

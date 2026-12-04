@@ -88,24 +88,39 @@ struct SettingsPillButtonStyle: ButtonStyle {
 struct SettingsCardBackground: View {
     var radius: CGFloat = SettingsStyle.cardRadius
     var glow: Color?
+    @Environment(\.toshSurfaceMode) private var mode
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         ZStack {
-            shape.fill(SettingsStyle.card)
+            surface(shape)
             if let glow {
                 shape.fill(RadialGradient(colors: [glow.opacity(0.26), .clear], center: .topLeading, startRadius: 0, endRadius: 280))
             }
             shape.strokeBorder(
                 LinearGradient(
-                    colors: [Color.white.opacity(0.17), Color.white.opacity(0.05)],
+                    colors: [
+                        Color.white.opacity(mode.increasedContrast ? 0.34 : 0.30),
+                        Color.white.opacity(mode.increasedContrast ? 0.34 : 0.06),
+                    ],
                     startPoint: .top,
                     endPoint: .bottom
                 ),
-                lineWidth: 1
+                lineWidth: mode.increasedContrast ? 2 : 1
             )
         }
         .clipShape(shape)
+    }
+
+    @ViewBuilder
+    private func surface(_ shape: RoundedRectangle) -> some View {
+        if mode.isOpaque {
+            shape.fill(Color.white.opacity(0.08))
+        } else if #available(macOS 26.0, *) {
+            Color.clear.glassEffect(.regular.tint(Color.white.opacity(0.03)), in: shape)
+        } else {
+            shape.fill(SettingsStyle.card)
+        }
     }
 }
 

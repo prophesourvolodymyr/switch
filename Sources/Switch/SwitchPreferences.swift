@@ -28,7 +28,6 @@ final class SwitchPreferences: ObservableObject {
 
     // For the event tap and panel sizing, which read defaults directly instead of this main-actor state.
     nonisolated static var storedShowThumbnails: Bool { UserDefaults.standard.read(showThumbnailsKey, default: true) }
-    nonisolated static var storedShowHintStrip: Bool { UserDefaults.standard.read(showHintStripKey, default: true) }
     nonisolated static var storedVerticalShowPreview: Bool { UserDefaults.standard.read(verticalShowPreviewKey, default: true) }
     nonisolated static var storedActivationDelay: Double { UserDefaults.standard.read(pickerActivationDelayKey, default: defaultPickerActivationDelay) }
 
@@ -95,12 +94,12 @@ final class SwitchPreferences: ObservableObject {
         case light, medium, heavy
         var id: String { rawValue }
         var label: String { rawValue.capitalized }
-        /// How solid the black-glass base is: lower lets more of the desktop through.
-        var glassHold: CGFloat {
+        /// The dark-glass recipe for the picker panel: how much black settles at the bottom and how far up it fades.
+        var look: GlassLook {
             switch self {
-            case .light: return 0.45
-            case .medium: return 0.65
-            case .heavy: return 0.85
+            case .light: GlassLook(hold: 0, featherEnd: 1.0, strength: 0.55, tint: 0.12)
+            case .medium: GlassLook(hold: 0, featherEnd: 0.95, strength: 0.75, tint: 0.18)
+            case .heavy: GlassLook(hold: 0.10, featherEnd: 0.85, strength: 0.92, tint: 0.26)
             }
         }
     }
@@ -247,18 +246,6 @@ final class SwitchPreferences: ObservableObject {
         didSet { UserDefaults.standard.set(verticalShowPreview, forKey: SwitchPreferences.verticalShowPreviewKey) }
     }
 
-    @Published var verticalShowHeader: Bool {
-        didSet { UserDefaults.standard.set(verticalShowHeader, forKey: SwitchPreferences.verticalShowHeaderKey) }
-    }
-
-    @Published var showHintStrip: Bool {
-        didSet { UserDefaults.standard.set(showHintStrip, forKey: SwitchPreferences.showHintStripKey) }
-    }
-
-    @Published var showWindowCount: Bool {
-        didSet { UserDefaults.standard.set(showWindowCount, forKey: SwitchPreferences.showWindowCountKey) }
-    }
-
     @Published var showDockBadges: Bool {
         didSet { UserDefaults.standard.set(showDockBadges, forKey: SwitchPreferences.showDockBadgesKey) }
     }
@@ -338,9 +325,6 @@ final class SwitchPreferences: ObservableObject {
         }
     }
 
-    @Published var showNumberKeyHints: Bool {
-        didSet { UserDefaults.standard.set(showNumberKeyHints, forKey: SwitchPreferences.showNumberKeyHintsKey) }
-    }
     private let f01Settings: SettingsStoreBridge
 
     @Published var pickerDisplay: PickerDisplay {
@@ -375,9 +359,6 @@ final class SwitchPreferences: ObservableObject {
     nonisolated static let showQuitButtonKey = "switch.showQuitAppButton"
     nonisolated static let verticalShowStoplightsKey = "switch.verticalShowStoplights"
     nonisolated static let verticalShowPreviewKey = "switch.verticalShowPreview"
-    nonisolated static let verticalShowHeaderKey = "switch.verticalShowHeader"
-    nonisolated static let showHintStripKey = "switch.showHintStrip"
-    nonisolated static let showWindowCountKey = "switch.showWindowCount"
     nonisolated static let showDockBadgesKey = "switch.showDockBadges"
     nonisolated static let currentDisplayOnlyKey = "switch.currentDisplayOnly"
     nonisolated static let typeToFilterKey = "switch.typeToFilter"
@@ -396,7 +377,6 @@ final class SwitchPreferences: ObservableObject {
     nonisolated static let shiftTapReversesKey = "switch.shiftTapReverses"
     nonisolated static let backtickReversesKey = "switch.backtickReverses"
     nonisolated static let hideMinimizedWindowsKey = "switch.hideMinimizedWindows"
-    nonisolated static let showNumberKeyHintsKey = "switch.showNumberKeyHints"
     nonisolated static let pickerDisplayKey = "switch.pickerDisplay"
 
     private func currentDefaultControlSettings() -> DefaultControlSettings {
@@ -454,9 +434,6 @@ final class SwitchPreferences: ObservableObject {
         showQuitButton = UserDefaults.standard.bool(forKey: SwitchPreferences.showQuitButtonKey)
         verticalShowStoplights = (UserDefaults.standard.object(forKey: SwitchPreferences.verticalShowStoplightsKey) as? Bool) ?? true
         verticalShowPreview = Self.storedVerticalShowPreview
-        verticalShowHeader = (UserDefaults.standard.object(forKey: SwitchPreferences.verticalShowHeaderKey) as? Bool) ?? true
-        showHintStrip = Self.storedShowHintStrip
-        showWindowCount = (UserDefaults.standard.object(forKey: SwitchPreferences.showWindowCountKey) as? Bool) ?? true
         showDockBadges = UserDefaults.standard.read(SwitchPreferences.showDockBadgesKey, default: true)
         currentDisplayOnly = UserDefaults.standard.bool(forKey: SwitchPreferences.currentDisplayOnlyKey)
         let inputModes = Self.storedInputModes()
@@ -478,7 +455,6 @@ final class SwitchPreferences: ObservableObject {
         shiftTapReverses = UserDefaults.standard.bool(forKey: SwitchPreferences.shiftTapReversesKey)
         backtickReverses = UserDefaults.standard.bool(forKey: SwitchPreferences.backtickReversesKey)
         hideMinimizedWindows = (UserDefaults.standard.object(forKey: SwitchPreferences.hideMinimizedWindowsKey) as? Bool) ?? persisted?.visibility.hideMinimizedWindows ?? false
-        showNumberKeyHints = UserDefaults.standard.bool(forKey: SwitchPreferences.showNumberKeyHintsKey)
         pickerDisplay = PickerDisplay(rawValue: UserDefaults.standard.string(forKey: SwitchPreferences.pickerDisplayKey) ?? "") ?? .mouse
 
         if persisted == nil {

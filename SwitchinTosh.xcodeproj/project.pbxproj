@@ -43,6 +43,7 @@
 		749463D87FA0CFA65834E2B5 /* SettingsStoreBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 207A91CCC08BA3D24D1BF27C /* SettingsStoreBridge.swift */; };
 		790E2E836C12E5394D2F6803 /* HotkeyConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32A8E66FCA2CC28FF6F2024D /* HotkeyConfig.swift */; };
 		7A2452480540CF4D33674B9D /* MarketplaceAccountViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 569B0D1BFD369F0A40075956 /* MarketplaceAccountViews.swift */; };
+		8928565A528CF37BD01581EF /* ToshTrafficLights.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0500E6C2FB8D6EAF0966207 /* ToshTrafficLights.swift */; };
 		94BBE8FAC39D8F47CC222EF1 /* VisualEffectBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1CED7A5955E33B9AB728E58 /* VisualEffectBackdrop.swift */; };
 		9A88ABF88020AA09B622B5DC /* StatusBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E19F968D3373084DE040848F /* StatusBarController.swift */; };
 		9E5555F229C31E2F96A991E0 /* SwitchinToshCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8A69F39C7048927F8A92AF4E /* SwitchinToshCore */; };
@@ -136,6 +137,7 @@
 		AB622E1D8C91F42E481070AD /* SwitchHaptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwitchHaptics.swift; sourceTree = "<group>"; };
 		ADAE46B95F8A0596BE84AE66 /* MarketplaceParityViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketplaceParityViews.swift; sourceTree = "<group>"; };
 		AFFC8F2DDE50DDDEF1BA5175 /* SwitchinToshSettingsBlueprint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwitchinToshSettingsBlueprint.swift; sourceTree = "<group>"; };
+		B0500E6C2FB8D6EAF0966207 /* ToshTrafficLights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToshTrafficLights.swift; sourceTree = "<group>"; };
 		B2CA8349CA2552C60B723D21 /* SettingsBlueprintTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsBlueprintTests.swift; sourceTree = "<group>"; };
 		B7A842EE23FA578D95693AEC /* ControlHostLifecycleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlHostLifecycleTests.swift; sourceTree = "<group>"; };
 		B89CB3CB5DF22E0B7AC6B98A /* MarketplaceModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketplaceModels.swift; sourceTree = "<group>"; };
@@ -347,6 +349,7 @@
 				09BE1000E94C66D0BEB2B4E9 /* ToshGlass.swift */,
 				FA8BC50E80D4393FB3CB6312 /* ToshSidebarPanel.swift */,
 				3DCB3F0E06AF3F199A15AF05 /* ToshSurfaceMode.swift */,
+				B0500E6C2FB8D6EAF0966207 /* ToshTrafficLights.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -507,6 +510,7 @@
 				4DCF0CEA17A624A7296F9810 /* ToshGlass.swift in Sources */,
 				5EF150B8DD3A51EFC5E0F189 /* ToshSidebarPanel.swift in Sources */,
 				F9E63E8E5A9A145521F2EF13 /* ToshSurfaceMode.swift in Sources */,
+				8928565A528CF37BD01581EF /* ToshTrafficLights.swift in Sources */,
 				94BBE8FAC39D8F47CC222EF1 /* VisualEffectBackdrop.swift in Sources */,
 				56F21F42E5091AC4760B5FF4 /* WindowEnumerator.swift in Sources */,
 				DC089D11AECCE39CA26821ED /* WindowFocuser.swift in Sources */,

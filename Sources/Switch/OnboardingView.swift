@@ -34,6 +34,7 @@ struct OnboardingView: View {
             .padding(.horizontal, 28)
             .padding(.top, SettingsStyle.titleBarZone)
             .padding(.bottom, 24)
+            ToshWindowControls(kinds: [.close])
         }
         .frame(width: 520, height: 470)
         .environment(\.settingsAccent, ToshIconFamily.blue.color)

@@ -78,11 +78,8 @@ final class SwitchModel: ObservableObject {
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 
-    /// Shared with the panel sizer so it reserves the header only when the view draws one.
-    var showsHeader: Bool {
-        let prefs = SwitchPreferences.shared
-        return mode == .spaces || !prefs.verticalList || prefs.verticalShowHeader || !filterText.isEmpty
-    }
+    /// Shared with the panel sizer so it reserves the header only when the view draws one: the typed filter.
+    var showsHeader: Bool { !filterText.isEmpty }
 
     // The panel never takes focus, so VoiceOver's cursor never reaches it: speak the selection instead.
     // Once per window: the refresh timer reassigns the same selection.

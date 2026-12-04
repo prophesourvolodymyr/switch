@@ -2,15 +2,37 @@ import SwiftUI
 
 extension SwitchTheme {
     enum BlackGlass {
-        static let windowHold: CGFloat = 0.80
-        static let windowFeatherEnd: CGFloat = 1.0
-        static let windowReadability: CGFloat = 0.35
+        static let windowHold: CGFloat = 0.0
+        static let windowFeatherEnd: CGFloat = 0.9
+        static let windowReadability: CGFloat = 0.12
+        static let windowStrength: Double = 0.78
         static let graphite = Color(white: 0.085)
-        static let tint = Color.black.opacity(0.10)
-        static let lift: Double = 0.07
+        static let tint = Color.black.opacity(0.16)
+        static let lift: Double = 0.10
         static let rimStops: [CGFloat] = [0, 0.25, 0.7, 1]
         static let rimAlphas: [Double] = [0.42, 0.12, 0.05, 0.22]
         static let rimStrength: Double = 0.9
+    }
+}
+
+/// A named dark-glass recipe: how much black settles at the bottom and how far up it fades.
+struct GlassLook: Equatable {
+    var hold: CGFloat
+    var featherEnd: CGFloat
+    var strength: Double
+    var tint: Double
+}
+
+extension BlackGlassSurface {
+    init(shape: S, look: GlassLook, readability: CGFloat = 0.10) {
+        self.init(
+            shape: shape,
+            hold: look.hold,
+            featherEnd: look.featherEnd,
+            tint: Color.black.opacity(look.tint),
+            readability: readability,
+            strength: look.strength
+        )
     }
 }
 

@@ -117,8 +117,6 @@ private enum SwitcherPanelSize {
         return fit(size, on: screen)
     }
 
-    private static var hintHeight: CGFloat { prefs.showHintStrip ? PickerLayout.hintStripHeight : 0 }
-
     // Whole rows only: a screen-capped height leaves a clipped row at the bottom (#132).
     // minHeight only pads when every row is visible; padding a capped panel shows part of the next row.
     private static func wholeRowsHeight(rows: Int, maxRows: Int, rowHeight: CGFloat, gap: CGFloat, chrome: CGFloat, minHeight: CGFloat, screen: NSScreen?) -> CGFloat {
@@ -134,11 +132,11 @@ private enum SwitcherPanelSize {
             maxRows: prefs.maxListRows,
             rowHeight: PickerLayout.listRowHeight(preview: prefs.showThumbnails && prefs.verticalShowPreview, icon: prefs.appIconSize),
             gap: PickerLayout.listRowSpacing,
-            chrome: header + PickerLayout.listTopPadding(showHeader: showHeader) + PickerLayout.listBottomPadding + hintHeight,
+            chrome: header + PickerLayout.listTopPadding(showHeader: showHeader) + PickerLayout.listBottomPadding,
             minHeight: 260,
             screen: screen
         )
-        // Floor: the default hint strip (411pt) keeps its padding and narrow rows keep room for text.
+        // Floor: narrow rows keep room for text.
         return NSSize(width: max(SwitchPreferences.minListPanelWidth, SwitchPreferences.defaultListPanelWidth * widthScale), height: height)
     }
 
@@ -158,7 +156,7 @@ private enum SwitcherPanelSize {
             maxRows: prefs.maxGridRows,
             rowHeight: CGFloat(tileThumb) * scale + PickerLayout.tileExtraHeight,
             gap: PickerLayout.gridSpacing,
-            chrome: header + PickerLayout.gridTopPadding + PickerLayout.gridBottomPadding + hintHeight,
+            chrome: header + PickerLayout.gridTopPadding + PickerLayout.gridBottomPadding,
             minHeight: 320,
             screen: screen
         )

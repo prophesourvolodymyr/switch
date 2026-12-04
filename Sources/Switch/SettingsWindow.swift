@@ -43,6 +43,10 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         window.backgroundColor = .clear
         window.appearance = NSAppearance(named: .darkAqua)
         window.isReleasedWhenClosed = false
+        // ToshWindowControls draws the glass lights in their place.
+        for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            window.standardWindowButton(type)?.isHidden = true
+        }
     }
 
     static func configure(_ window: NSWindow) {

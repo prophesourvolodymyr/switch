@@ -9,6 +9,9 @@ struct BlackGlassSurface<S: Shape>: View {
     var readability: CGFloat = SwitchTheme.BlackGlass.windowReadability
     var lift: Double = SwitchTheme.BlackGlass.lift
     var forceOpaque = false
+    var frosted = true
+    /// Peak opacity of the black body at the solid edge; below 1 keeps glass visible all the way down.
+    var strength: Double = SwitchTheme.BlackGlass.windowStrength
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -22,9 +25,9 @@ struct BlackGlassSurface<S: Shape>: View {
                 shape.fill(SwitchTheme.BlackGlass.graphite)
                 shape.stroke(Color.white.opacity(contrast == .increased ? 0.32 : 0.14), lineWidth: contrast == .increased ? 2 : 1)
             } else {
-                BlackGlassLayer(shape: shape, tint: tint)
+                BlackGlassLayer(shape: shape, tint: tint, frosted: frosted)
                 shape
-                    .fill(Color.black)
+                    .fill(Color.black.opacity(strength))
                     .mask(LinearGradient(stops: profile.bodyStops(), startPoint: from, endPoint: to))
                 if profile.hasBand {
                     shape

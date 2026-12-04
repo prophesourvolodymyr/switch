@@ -277,7 +277,7 @@ struct SettingsView: View {
             .background {
                 BlackGlassSurface(
                     shape: RoundedRectangle(cornerRadius: 10, style: .continuous),
-                    hold: prefs.backgroundBlur.glassHold
+                    look: prefs.backgroundBlur.look
                 )
             }
             .padding(18)
@@ -585,10 +585,6 @@ struct SettingsView: View {
                                   "Turn off picker fade, selection movement, and other switcher animations.",
                                   $prefs.disableAnimations)
                         SettingsDivider(inset: SettingsStyle.rowInset)
-                        toggleRow("Show key hints",
-                                  "Label the first nine windows with the key that picks them.",
-                                  $prefs.showNumberKeyHints)
-                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Show thumbnails",
                                   "Capture window previews. Turn off to run without Screen Recording.",
                                   $prefs.showThumbnails)
@@ -602,14 +598,6 @@ struct SettingsView: View {
                                   "A purple button next to the stoplights that quits the window's app.",
                                   $prefs.showQuitButton)
                             .inert(!prefs.showStoplights || prefs.disableMouse)
-                        SettingsDivider(inset: SettingsStyle.rowInset)
-                        toggleRow("Show hint strip",
-                                  "Keyboard shortcut hints at the bottom of the picker.",
-                                  $prefs.showHintStrip)
-                        SettingsDivider(inset: SettingsStyle.rowInset)
-                        toggleRow("Show window count",
-                                  "The number of windows in the top right of the picker.",
-                                  $prefs.showWindowCount)
                         SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Show notification badges",
                                   "The count from each app's Dock icon, on its icon in the picker.",
@@ -626,11 +614,6 @@ struct SettingsView: View {
                         toggleRow("Vertical list",
                                   "One window per row instead of a grid.",
                                   $prefs.verticalList)
-                        SettingsDivider(inset: SettingsStyle.rowInset)
-                        toggleRow("Show top header",
-                                  "Filter text and window count at the top of the picker.",
-                                  $prefs.verticalShowHeader)
-                            .inert(!prefs.verticalList)
                         SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Show preview",
                                   "Window thumbnail at the trailing edge of each row, here and in the Spaces picker.",

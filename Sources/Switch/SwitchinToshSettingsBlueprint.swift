@@ -58,11 +58,9 @@ enum SwitchinToshSettingsBlueprint {
                         toggle(id: "switchintosh.picker.type-to-filter", symbol: "line.3.horizontal.decrease", title: "Type to filter", value: prefs.typeToFilter),
                         toggle(id: "switchintosh.picker.static-order", symbol: "list.number", title: "Static order", value: prefs.staticOrder),
                         toggle(id: "switchintosh.picker.hide-minimized", symbol: "macwindow.on.rectangle", title: "Hide minimized and hidden windows", value: prefs.hideMinimizedWindows),
-                        toggle(id: "switchintosh.picker.number-key-hints", symbol: "number", title: "Show number key hints", value: prefs.showNumberKeyHints),
                         toggle(id: "switchintosh.picker.windowless-apps", symbol: "square.stack.3d.up", title: "Include apps with no windows", value: prefs.includeWindowlessApps),
                         toggle(id: "switchintosh.picker.thumbnails", symbol: "rectangle.on.rectangle", title: "Show thumbnails", value: prefs.showThumbnails),
                         toggle(id: "switchintosh.picker.thumbnail-stoplights", symbol: "trafficlight", title: "Show stoplights on thumbnails", value: prefs.showStoplights),
-                        toggle(id: "switchintosh.picker.hint-strip", symbol: "rectangle.bottomthird.inset.filled", title: "Show hint strip", value: prefs.showHintStrip),
                         toggle(id: "switchintosh.picker.title-first", symbol: "text.alignleft", title: "Show window title first", value: prefs.showTitleFirst)
                     ]
                 ),
@@ -71,7 +69,6 @@ enum SwitchinToshSettingsBlueprint {
                     title: "Vertical mode",
                     items: [
                         toggle(id: "switchintosh.picker.vertical-list", symbol: "list.bullet", title: "Vertical list", value: prefs.verticalList),
-                        toggle(id: "switchintosh.picker.vertical-header", symbol: "rectangle.topthird.inset.filled", title: "Show top header", value: prefs.verticalShowHeader),
                         toggle(id: "switchintosh.picker.vertical-preview", symbol: "rectangle.inset.filled", title: "Show preview", value: prefs.verticalShowPreview),
                         toggle(id: "switchintosh.picker.vertical-stoplights", symbol: "trafficlight", title: "Show stoplights", value: prefs.verticalShowStoplights)
                     ]
