@@ -24,6 +24,14 @@ enum PickerLayout {
     static let tileTitleHeight: CGFloat = 16
     /// A tile's height beyond its thumbnail.
     static let tileExtraHeight = tilePadding * 2 + tileTitleSpacing + tileTitleHeight
+    static let launcherHeight: CGFloat = 64
+    static let launcherGap: CGFloat = 10
+    static let headlessWidth: CGFloat = 300
+    static let headlessHeight: CGFloat = 276
+    static let headlessIcon: CGFloat = 132
+    static let widgetGrabberHeight: CGFloat = 22
+    static let widgetWidth: CGFloat = 320
+    static let tabStripHeight: CGFloat = 58
 }
 
 struct SwitchView: View {
@@ -56,6 +64,7 @@ struct SwitchView: View {
             lastSelectionFromMouse = true
             model.selected = index
         }
+        model.schedulePreviewHover(windowID: windowID)
     }
 
     private func handleTap(index: Int) {
@@ -88,46 +97,59 @@ struct SwitchView: View {
     private var isSpaceMode: Bool { model.mode == .spaces }
     private var animationsEnabled: Bool { !prefs.disableAnimations && !reduceMotion }
 
-    private var panelAnimation: Animation? {
-        guard animationsEnabled else { return nil }
-        return prefs.verticalList
-            ? .spring(response: 0.22, dampingFraction: 0.9)
-            : .spring(response: 0.18, dampingFraction: 0.86)
-    }
-
     private func switcherAnimation(_ animation: Animation) -> Animation? {
         animationsEnabled ? animation : nil
     }
 
-    private var panelScale: CGFloat {
-        animationsEnabled ? (model.visible ? 1.0 : 0.97) : 1.0
+    private var baseShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: prefs.baseCornerRadius, style: .continuous)
     }
 
-    private var panelYOffset: CGFloat {
-        animationsEnabled && prefs.verticalList && !model.visible ? -5 : 0
+    private var widgetGrabber: some View {
+        ZStack {
+            Capsule()
+                .fill(Color.white.opacity(0.32))
+                .frame(width: 40, height: 4)
+            HStack {
+                Spacer()
+                Button {
+                    prefs.widgetMode = false
+                } label: {
+                    Image(systemName: "arrow.down.right.and.arrow.up.left")
+                        .font(.system(size: 9, weight: .heavy))
+                        .foregroundStyle(Color.white.opacity(0.6))
+                        .frame(width: 22, height: PickerLayout.widgetGrabberHeight)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, 12)
+                .accessibilityLabel("Return the picker to the center")
+            }
+        }
+        .frame(height: PickerLayout.widgetGrabberHeight)
+    }
+
+    private var mainBase: some View {
+        VStack(spacing: 0) {
+            if prefs.widgetMode { widgetGrabber }
+            if showHeader { header }
+            if prefs.pickerStyle == .headless && !prefs.widgetMode { headlessCard } else { grid }
+            if model.showsTabStrip && !prefs.widgetMode { tabStrip }
+        }
+        .frame(width: model.mainSize.width, height: model.mainSize.height)
+        .background {
+            BlackGlassSurface(shape: baseShape, look: prefs.backgroundBlur.look)
+        }
+        .clipShape(baseShape)
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if showHeader { header }
-            grid
-            if !model.filteredBrowserTabs.isEmpty && model.filterText.isEmpty {
-                browserTabStrip
-            }
+        VStack(spacing: PickerLayout.launcherGap) {
+            mainBase
+            if model.showsLauncher { LauncherStrip() }
         }
-        .frame(width: model.panelSize.width, height: model.panelSize.height)
+        .frame(width: model.panelSize.width, height: model.panelSize.height, alignment: .top)
         .environment(\.colorScheme, .dark)
-        .background {
-            BlackGlassSurface(
-                shape: RoundedRectangle(cornerRadius: 22, style: .continuous),
-                look: prefs.backgroundBlur.look
-            )
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .scaleEffect(panelScale)
-        .offset(y: panelYOffset)
-        .opacity(model.visible ? 1 : 0)
-        .animation(panelAnimation, value: model.visible)
         .onChange(of: model.visible) { _, isVisible in
             if isVisible {
                 openMouseLocation = NSEvent.mouseLocation
@@ -138,6 +160,10 @@ struct SwitchView: View {
         }
         // A resize slides rows under a parked pointer; hover waits for real movement again.
         .onChange(of: model.panelSize) {
+            openMouseLocation = NSEvent.mouseLocation
+            hasMouseMovedSinceOpen = false
+        }
+        .onChange(of: model.previewing) {
             openMouseLocation = NSEvent.mouseLocation
             hasMouseMovedSinceOpen = false
         }
@@ -162,7 +188,7 @@ struct SwitchView: View {
     private var grid: some View {
         ZStack {
             let list = model.filteredWindows
-            let isList = isSpaceMode || prefs.verticalList
+            let isList = isSpaceMode || prefs.listLayout
             if list.isEmpty {
                 emptyState
             } else {
@@ -177,6 +203,18 @@ struct SwitchView: View {
                             }
                             .padding(.horizontal, 14)
                             .padding(.vertical, 1) // room for the selection ring's stroke
+                        } else if model.usesBento {
+                            let layout = model.bentoLayout(for: list, contentWidth: model.bentoContentWidth, columns: model.bentoColumns)
+                            BentoFlow(frames: layout.frames, size: layout.contentSize) {
+                                ForEach(Array(list.enumerated()), id: \.element.id) { idx, w in
+                                    tile(window: w, index: idx, thumbHeight: layout.thumbHeights[idx])
+                                        .id(w.id)
+                                }
+                            }
+                            .frame(width: layout.contentSize.width, height: layout.contentSize.height)
+                            .padding(.horizontal, PickerLayout.gridHorizontalPadding)
+                            .padding(.top, PickerLayout.gridTopPadding)
+                            .padding(.bottom, PickerLayout.gridBottomPadding)
                         } else {
                             LazyVGrid(columns: gridColumns, spacing: PickerLayout.gridSpacing) {
                                 ForEach(Array(list.enumerated()), id: \.element.id) { idx, w in
@@ -225,37 +263,69 @@ struct SwitchView: View {
         .transition(.scale(scale: 0.98).combined(with: .opacity))
     }
 
-    private var browserTabStrip: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text("Browser tabs")
-                .font(.system(size: 11.5, weight: .bold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 22)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(model.filteredBrowserTabs) { tab in
-                        Button {
-                            model.activateBrowserTab(tab)
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: "globe")
-                                Text(tab.title).lineLimit(1)
-                            }
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.primary)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 6)
-                            .background(Color.white.opacity(0.08))
-                            .clipShape(Capsule())
+    private var tabStrip: some View {
+        let tabs = model.stripTabs
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Text(model.tabStripTitle)
+                    .font(.system(size: 11.5, weight: .bold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                if model.tabsLoading {
+                    ProgressView().controlSize(.mini)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 22)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        if tabs.isEmpty {
+                            Text(model.tabsLoading ? "Looking for tabs…" : "No tabs here")
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(.tertiary)
+                                .padding(.vertical, 6)
                         }
-                        .buttonStyle(.plain)
-                        .help("\(tab.browserName) · \(tab.url)")
+                        ForEach(Array(tabs.enumerated()), id: \.element.id) { index, tab in
+                            tabChip(tab, focused: model.zone == .tabs && model.tabSelected == index)
+                                .id(tab.id)
+                        }
+                    }
+                    .padding(.horizontal, 22)
+                }
+                .onChange(of: model.tabSelected) { _, new in
+                    guard model.zone == .tabs, tabs.indices.contains(new) else { return }
+                    withAnimation(switcherAnimation(.easeInOut(duration: 0.18))) {
+                        proxy.scrollTo(tabs[new].id, anchor: .center)
                     }
                 }
-                .padding(.horizontal, 22)
             }
         }
+        .frame(height: PickerLayout.tabStripHeight - 8, alignment: .top)
         .padding(.bottom, 8)
+    }
+
+    private func tabChip(_ tab: PickerTab, focused: Bool) -> some View {
+        Button {
+            model.activateTab(tab)
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: tab.symbol)
+                Text(tab.title.isEmpty ? tab.appName : tab.title).lineLimit(1)
+                if tab.isCurrent {
+                    Circle().fill(prefs.accent.color).frame(width: 5, height: 5)
+                }
+            }
+            .font(.system(size: 11, weight: focused ? .bold : .medium))
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(focused ? prefs.accent.color.opacity(0.35) : Color.white.opacity(0.08)))
+            .overlay(Capsule().strokeBorder(focused ? prefs.accent.color : Color.clear, lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
+        .help([tab.appName, tab.detail].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+        .accessibilityLabel(tab.title.isEmpty ? tab.appName : tab.title)
     }
 
     private func stoplights(for window: WindowInfo) -> some View {
@@ -304,7 +374,7 @@ struct SwitchView: View {
         return Array(repeating: GridItem(.flexible(), spacing: PickerLayout.gridSpacing), count: n)
     }
 
-    private func tile(window: WindowInfo, index: Int) -> some View {
+    private func tile(window: WindowInfo, index: Int, thumbHeight: CGFloat? = nil) -> some View {
         let selected = index == model.selected
         let hovered = hoveredID == window.id
         let icon = appIcon(for: window)
@@ -312,7 +382,7 @@ struct SwitchView: View {
         return VStack(alignment: .leading, spacing: PickerLayout.tileTitleSpacing) {
             ZStack {
                 Color.black.opacity(0.22)
-                if prefs.showThumbnails, let img = model.thumbnails[window.id] {
+                if prefs.capturesWindows, let img = model.thumbnails[window.id] {
                     Image(nsImage: img)
                         .resizable()
                         .aspectRatio(contentMode: .fit)
@@ -330,7 +400,7 @@ struct SwitchView: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: (prefs.showThumbnails ? prefs.thumbnailHeight : SwitchPreferences.compactThumbnailHeight)
+            .frame(height: thumbHeight ?? (prefs.capturesWindows ? prefs.thumbnailHeight : SwitchPreferences.compactThumbnailHeight)
                 * PickerLayout.tileScale(configured: prefs.gridColumns, count: model.windows.count))
             .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             .overlay(alignment: .topLeading) {
@@ -435,7 +505,7 @@ struct SwitchView: View {
             } else {
                 windowBadge(for: window)
             }
-            if prefs.showThumbnails && prefs.verticalShowPreview {
+            if prefs.capturesWindows && prefs.verticalShowPreview {
                 Group {
                     if let img = model.thumbnails[window.id] {
                         Image(nsImage: img)
@@ -451,7 +521,7 @@ struct SwitchView: View {
             }
         }
         .padding(.horizontal, 10)
-        .frame(height: PickerLayout.listRowHeight(preview: prefs.showThumbnails && prefs.verticalShowPreview, icon: prefs.appIconSize))
+        .frame(height: PickerLayout.listRowHeight(preview: prefs.capturesWindows && prefs.verticalShowPreview, icon: prefs.appIconSize))
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(SelectionChrome(selected: selected, hovered: hovered, cornerRadius: 8, accent: prefs.accent.color, namespace: selectionNS, selectedValue: model.selected, animated: animationsEnabled))
         .contentShape(Rectangle())
@@ -489,6 +559,76 @@ struct SwitchView: View {
     }
 
     private static var iconCache: [String: NSImage] = [:]
+}
+
+extension SwitchView {
+    fileprivate var headlessCard: some View {
+        ZStack {
+            if let window = model.currentWindow {
+                headlessContent(window)
+                    .id(window.id)
+                    .transition(.opacity.combined(with: .scale(scale: 0.94)))
+            } else {
+                emptyState
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .onTapGesture { handleTap(index: model.selected) }
+        .animation(switcherAnimation(.snappy(duration: 0.18)), value: model.currentWindow?.id)
+    }
+
+    fileprivate func headlessContent(_ window: WindowInfo) -> some View {
+        let icon = appIcon(for: window)
+        let titleFirst = prefs.showTitleFirst && !window.title.isEmpty
+        let primary = titleFirst ? window.title : window.appName
+        let secondary = titleFirst ? window.appName : window.title
+        return VStack(spacing: 16) {
+            ZStack(alignment: .topLeading) {
+                Group {
+                    if let icon {
+                        Image(nsImage: icon)
+                            .resizable()
+                            .interpolation(.high)
+                    } else {
+                        Image(systemName: "app.dashed")
+                            .resizable()
+                            .scaledToFit()
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(width: PickerLayout.headlessIcon, height: PickerLayout.headlessIcon)
+                .shadow(color: .black.opacity(0.4), radius: 12, y: 6)
+                .overlay(alignment: .topTrailing) { dockBadge(for: window) }
+                if prefs.showStoplights && !window.isWindowless {
+                    stoplights(for: window).padding(8)
+                }
+            }
+            .frame(width: PickerLayout.headlessIcon, height: PickerLayout.headlessIcon)
+            HStack(spacing: 6) {
+                Text(primary)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                if !secondary.isEmpty {
+                    Text("·")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.tertiary)
+                    Text(secondary)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 32)
+            .frame(maxWidth: .infinity)
+            .background(Capsule().fill(Color.white.opacity(0.08)))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+            .overlay(alignment: .trailing) { windowBadge(for: window).padding(.trailing, 8) }
+        }
+        .padding(.horizontal, 20)
+    }
 }
 
 private struct SelectionChrome: ViewModifier {
@@ -538,5 +678,25 @@ extension WindowInfo {
         if isWindowless { return "NO WINDOWS" }
         guard isCrossSpace else { return nil }
         return spaceLabel?.uppercased() ?? "OTHER SPACE"
+    }
+}
+
+private struct BentoFlow: Layout {
+    let frames: [CGRect]
+    let size: CGSize
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (index, subview) in subviews.enumerated() where frames.indices.contains(index) {
+            let frame = frames[index]
+            subview.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: frame.width, height: frame.height)
+            )
+        }
     }
 }

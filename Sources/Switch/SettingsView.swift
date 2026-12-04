@@ -130,7 +130,68 @@ struct SettingsView: View {
     }
 
     @ViewBuilder
+    private var pickerModeSections: some View {
+        section("Mode") {
+            SettingsPickerStyleCards(prefs: prefs)
+                .padding(14)
+        }
+
+        section("Layout") {
+            SettingsLayoutStyleCards(prefs: prefs)
+                .padding(14)
+        }
+        .opacity(prefs.pickerStyle == .headless ? 0.45 : 1)
+        .allowsHitTesting(prefs.pickerStyle != .headless)
+
+        section("Capture quality") {
+            SettingsResolutionPicker(prefs: prefs)
+                .padding(14)
+        }
+        .opacity(prefs.pickerStyle == .headless ? 0.45 : 1)
+        .allowsHitTesting(prefs.pickerStyle != .headless)
+
+        section("Launcher") {
+            LauncherSettingsView(prefs: prefs)
+        }
+
+        section("Floating widget") {
+            VStack(spacing: 0) {
+                toggleRow("Floating widget",
+                          "Docks the picker as a small always-on-top widget you can drag, resize, and click. In a sticky picker press Tab to dock or undock. ⌘Tab focuses the widget so the arrow keys work.",
+                          $prefs.widgetMode)
+                SettingsDivider(inset: SettingsStyle.rowInset)
+                SettingsWidgetCornerPicker(prefs: prefs)
+                SettingsDivider(inset: SettingsStyle.rowInset)
+                SettingsSliderRow(
+                    title: "Idle opacity",
+                    symbol: "circle.lefthalf.filled",
+                    family: .violet,
+                    value: $prefs.widgetIdleOpacity,
+                    range: 0.2...1,
+                    step: 0.05,
+                    valueText: "\(Int((prefs.widgetIdleOpacity * 100).rounded()))%"
+                )
+            }
+        }
+
+        section("Tabs and preview") {
+            VStack(spacing: 0) {
+                toggleRow("Shift switches tabs",
+                          "Tap Shift in the picker to move between the tabs or websites of the selected app.",
+                          $prefs.tabLevelEnabled)
+                SettingsDivider(inset: SettingsStyle.rowInset)
+                toggleRow("Live preview",
+                          "Hover a window or press Space to watch it in real time beside the picker. Esc closes it.",
+                          $prefs.livePreviewEnabled)
+                    .inert(prefs.pickerStyle == .headless || !prefs.showThumbnails)
+            }
+        }
+    }
+
+    @ViewBuilder
     private var pickerSections: some View {
+                pickerModeSections
+
                 section("Behavior") {
                     VStack(spacing: 0) {
                         toggleRow("Sticky picker",
@@ -542,6 +603,10 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var appearanceSections: some View {
+                section("Shape") {
+                    SettingsCornerRow(prefs: prefs)
+                }
+
                 section("Accent") {
                     VStack(alignment: .leading, spacing: 14) {
                         HStack(spacing: 14) {

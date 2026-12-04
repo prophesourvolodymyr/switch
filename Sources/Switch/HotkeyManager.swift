@@ -48,6 +48,11 @@ final class HotkeyManager {
     var onFilterBackspace: (() -> Void)?
     var onStickyToggle: (() -> Void)?
     var onOpenSettings: (() -> Void)?
+    var onZone: ((Bool) -> Void)?
+    var onSpace: (() -> Void)?
+    var onShiftTap: (() -> Void)?
+    var onWidgetToggle: (() -> Void)?
+    var onPreviewEscape: (() -> Void)?
 
     private let stateLock = NSLock()
     private var tap: CFMachPort?
@@ -60,12 +65,14 @@ final class HotkeyManager {
     private var armGen = 0
     private var shownArmGen = 0
     private var advanced = false
+    private var previewActive = false
     private var lastShift = false
     /// Shift's press stepped back and nothing else followed yet, so a key now makes it a chord to undo (#199).
     private var shiftTapPending = false
     private var shiftRepeating = false
     /// Bumped on every Shift edge and key, so a stale repeat timer stops.
     private var shiftGen = 0
+    private var shiftAloneStart: Date?
     private var suspended = false
     /// Read on the tap thread; NSWorkspace is only safe to query from main.
     private var frontmostBundleID: String?
@@ -79,6 +86,7 @@ final class HotkeyManager {
 
     private static let stickyQuickTapMS: Double = 200
     private static let shiftRepeatExtraDelay: TimeInterval = 0.25
+    private static let shiftTapWindow: TimeInterval = 0.4
     private var healthTimer: Timer?
     private var tapPingPending = false
 
@@ -91,6 +99,8 @@ final class HotkeyManager {
     private static let kcDownArrow = CGKeyCode(kVK_DownArrow)
     private static let kcUpArrow = CGKeyCode(kVK_UpArrow)
     private static let kcBacktick = CGKeyCode(kVK_ANSI_Grave)
+    private static let kcSpace = CGKeyCode(kVK_Space)
+    private static let kcTab = CGKeyCode(kVK_Tab)
     private static let kcDigits: [CGKeyCode] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
     private static let kcKeypadDigits: [CGKeyCode] = [83, 84, 85, 86, 87, 88, 89, 91, 92]
 
@@ -339,6 +349,7 @@ final class HotkeyManager {
             // take back the step Shift's press made unless it was already repeating (#199).
             let undoShiftStep = shiftTapPending && !shiftRepeating
             shiftTapPending = false
+            shiftAloneStart = nil
             shiftGen &+= 1
             stateLock.unlock()
             if undoShiftStep {
@@ -403,6 +414,10 @@ final class HotkeyManager {
                     .subtracting((activeBinding?.cgFlags ?? []).union(.maskCommand))
                 let actionModifierMatches = cmd && extraModifiers.isEmpty && (sticky || !typeToFilter || shift)
                 if kc == Self.kcEscape {
+                    if isPreviewActive() {
+                        onMain { $0.onPreviewEscape?() }
+                        return nil
+                    }
                     clearArmed()
                     onMain { $0.onCancel?() }
                     return nil
@@ -434,6 +449,18 @@ final class HotkeyManager {
                     onMain { $0.onCancel?(); $0.onOpenSettings?() }
                     return nil
                 }
+                if shift, let zoneDirection = arrowDirection(for: kc), zoneDirection == .up || zoneDirection == .down {
+                    onMain { $0.onZone?(zoneDirection == .down) }
+                    return nil
+                }
+                if kc == Self.kcSpace {
+                    onMain { $0.onSpace?() }
+                    return nil
+                }
+                if kc == Self.kcTab && !cmd {
+                    onMain { $0.onWidgetToggle?() }
+                    return nil
+                }
                 if let direction = arrowDirection(for: kc) ?? (vimNavigation ? vimDirection(for: key) : nil) {
                     onMain { $0.onNavigate?(direction) }
                     return nil
@@ -463,6 +490,15 @@ final class HotkeyManager {
                 return Unmanaged.passUnretained(event)
             }
             let armingHeld = armedBinding?.modifiersHeld(flags) ?? false
+            if shiftRising { shiftAloneStart = Date() }
+            if shiftFalling, let start = shiftAloneStart {
+                shiftAloneStart = nil
+                if Date().timeIntervalSince(start) < Self.shiftTapWindow
+                    && !UserDefaults.standard.bool(forKey: SwitchPreferences.shiftTapReversesKey)
+                    && UserDefaults.standard.read(SwitchPreferences.tabLevelEnabledKey, default: true) {
+                    onMain { $0.onShiftTap?() }
+                }
+            }
 
             if shiftFalling {
                 shiftTapPending = false
@@ -523,7 +559,9 @@ final class HotkeyManager {
 
     private func armOrAdvance(_ style: ArmStyle, binding: HotkeyBinding, shift: Bool, isRepeat: Bool) {
         var effective = style
-        effective.sticky = style.sticky || UserDefaults.standard.bool(forKey: SwitchPreferences.stickyModeKey)
+        effective.sticky = style.sticky
+            || UserDefaults.standard.bool(forKey: SwitchPreferences.stickyModeKey)
+            || UserDefaults.standard.bool(forKey: SwitchPreferences.widgetModeKey)
         effective.reverse = shift
         stateLock.lock()
         let isFirst = armed == nil
@@ -563,8 +601,21 @@ final class HotkeyManager {
         armedSticky = false
         armedAt = nil
         advanced = false
+        previewActive = false
         shiftTapPending = false
         shiftRepeating = false
+    }
+
+    func setPreviewActive(_ value: Bool) {
+        stateLock.lock()
+        previewActive = value
+        stateLock.unlock()
+    }
+
+    private func isPreviewActive() -> Bool {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return previewActive
     }
 
     private func clearArmed() {

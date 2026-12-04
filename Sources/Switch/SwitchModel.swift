@@ -4,19 +4,47 @@ import SwiftUI
 @MainActor
 final class SwitchModel: ObservableObject {
     @Published var windows: [WindowInfo] = [] { didSet { refilter() } }
-    @Published var selected: Int = 0 { didSet { announceSelection() } }
+    @Published var selected: Int = 0 { didSet { announceSelection(); selectionDidChange() } }
     @Published var mode: HotkeyManager.Mode = .allWindows
     @Published var visible: Bool = false { didSet { if visible && !oldValue { announcedID = nil; announceSelection() } } }
     @Published var thumbnails: [CGWindowID: NSImage] = [:]
     @Published var browserTabs: [BrowserTab] = []
     /// Bundle ID to the badge on that app's Dock icon, read once per arm (#92).
     @Published var dockBadges: [String: String] = [:]
-    @Published var filterText: String = "" { didSet { refilter() } }
+    @Published var filterText: String = "" { didSet { refilter(); filterDidChange() } }
     /// `windows` narrowed and ranked by `filterText`. Stored: the view reads it several times per pass.
     private(set) var filteredWindows: [WindowInfo] = []
     @Published var panelSize = CGSize(width: 880, height: 560)
     /// Effective sticky for this invocation: global pref or a dedicated sticky binding (#131).
     @Published var stickySession = false
+
+    enum Zone { case windows, launcher, tabs }
+    @Published var zone: Zone = .windows
+    @Published var launcherSelected = 0
+    @Published var launcherApps: [LauncherApp] = []
+    @Published var mainSize = CGSize(width: 880, height: 560)
+
+    var showsLauncher: Bool { !launcherApps.isEmpty }
+
+    var currentWindow: WindowInfo? {
+        filteredWindows.indices.contains(selected) ? filteredWindows[selected] : nil
+    }
+
+    @Published private(set) var widgetActive = false
+    private var widgetTimer: Timer?
+    @Published var levelTabs: [PickerTab] = []
+    @Published var tabSelected = 0
+    @Published var tabsLoading = false
+    @Published var previewing = false
+    var tabIndex: [CGWindowID: [AppTab]] = [:]
+    var tabTask: Task<Void, Never>?
+    var tabIndexTask: Task<Void, Never>?
+    var previewHoverTask: Task<Void, Never>?
+    var previewRefreshTask: Task<Void, Never>?
+    var onShowPreview: ((WindowInfo) -> Bool)?
+    var onHidePreview: (() -> Void)?
+    var onPreviewActiveChanged: ((Bool) -> Void)?
+    var bentoCache: (key: Int, layout: BentoLayout)?
     private var currentSpaceOnly = false
     /// Picker display in CGWindow coordinates, captured at arm. Nil when the display filter is off.
     private var armDisplayFrame: CGRect?
@@ -31,7 +59,7 @@ final class SwitchModel: ObservableObject {
     var cancelAndDismiss: (() -> Void)?
 
     private var refreshTimer: Timer?
-    private var prewarmTimer: Timer?
+    private var maintenanceTimer: Timer?
     private var armGeneration = 0
     private var armFrontmostPID: pid_t?
     private var armFrontmostBundleID: String?
@@ -73,7 +101,7 @@ final class SwitchModel: ObservableObject {
 
     /// The filter arrives as layout characters, so no IME composes it (#89). Romanize both sides instead:
     /// "memo" finds メモ, "weixin" finds 微信, "cafe" finds Café. Kanji romanize with Mandarin readings.
-    private static func norm(_ s: String) -> String {
+    static func norm(_ s: String) -> String {
         (s.applyingTransform(.toLatin, reverse: false) ?? s)
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
@@ -97,7 +125,7 @@ final class SwitchModel: ObservableObject {
         return list.indices.contains(selected) ? list[selected] : nil
     }
 
-    private static func fuzzyScore(pattern: String, target: String) -> Int? {
+    static func fuzzyScore(pattern: String, target: String) -> Int? {
         let pat = Array(pattern)
         let tgt = Array(target)
         var score = 0
@@ -122,11 +150,16 @@ final class SwitchModel: ObservableObject {
         self.mode = style.mode
         stickySession = style.sticky
         currentSpaceOnly = style.currentSpaceOnly
-        armDisplayFrame = (style.currentDisplayOnly || SwitchPreferences.shared.currentDisplayOnly)
-            ? SwitcherWindow.pickerScreen().map(Self.cgFrame) : nil
+        let displayScoped = style.currentDisplayOnly
+            || (SwitchPreferences.shared.currentDisplayOnly && NSScreen.screens.count > 1)
+        armDisplayFrame = displayScoped ? SwitcherWindow.pickerScreen().map(Self.cgFrame) : nil
         armReverse = style.reverse
         quitPIDs.removeAll()
         filterText = ""
+        zone = .windows
+        launcherSelected = 0
+        launcherApps = LauncherCatalog.apps(for: SwitchPreferences.shared.launcherBundleIDs)
+        resetTabs()
         browserTabs = browserTabs.filter { BrowserTabs.isRunning($0) }
         refreshBrowserTabs(for: gen)
         pointerWindowID = nil
@@ -213,9 +246,13 @@ final class SwitchModel: ObservableObject {
         }
 
         thumbnailTask?.cancel()
+        guard visible else {
+            thumbnailTask = nil
+            return
+        }
         let thumbTargets = final.filter { !$0.isWindowless }
         let gen = armGeneration
-        // No purge here: a current-app or Spaces list would drop every other window's thumbnail; prewarm purges.
+        // No purge here: a current-app or Spaces list would drop every other window's thumbnail; the maintenance pass purges.
         thumbnailTask = Task {
             await fetchThumbnails(for: thumbTargets, force: false)
             guard !initial, armGeneration == gen, visible else { return }
@@ -256,7 +293,7 @@ final class SwitchModel: ObservableObject {
             cross = cross.filter { !$0.isCrossSpace }
         }
         if let display = armDisplayFrame {
-            drop { !$0.bounds.intersects(display) }
+            drop { !display.contains(CGPoint(x: $0.bounds.midX, y: $0.bounds.midY)) }
         }
         let activeFront = WindowMRU.mostRecent(in: active) ?? active.first
         // Right after a cross-Space switch the cached snapshot still lists the
@@ -290,7 +327,7 @@ final class SwitchModel: ObservableObject {
             ws = WindowMRU.sorted(active, frontmost: activeFront) + WindowMRU.sorted(cross, frontmost: nil)
         }
         var final = ws
-        if SwitchPreferences.shared.includeWindowlessApps && mode == .allWindows {
+        if SwitchPreferences.shared.includeWindowlessApps && mode == .allWindows && armDisplayFrame == nil {
             let switchablePIDs = full.allPIDs
             // Steam's windows are listed under its helper's pid (#206). Only such hosted
             // bundles count, so a second, windowless instance of an app still shows.
@@ -365,45 +402,51 @@ final class SwitchModel: ObservableObject {
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
-                guard SwitchPreferences.shared.showThumbnails else { return }
-                let ws = self.windows.filter { !$0.isWindowless }
+                guard SwitchPreferences.shared.capturesWindows else { return }
+                let ws = self.refreshTargets()
                 guard !ws.isEmpty, self.visible else { return }
                 await self.fetchThumbnails(for: ws, force: self.mode != .spaces, batch: true)
             }
         }
     }
 
-    func startPrewarm() {
-        prewarmTimer?.invalidate()
-        prewarmTimer = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: true) { [weak self] _ in
+    func startMaintenance() {
+        maintenanceTimer?.invalidate()
+        maintenanceTimer = Timer.scheduledTimer(withTimeInterval: 4.0, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
-                if self.visible { return } // arm-driven refresh handles the visible case
-                self.prewarmCache()
+                if self.visible { return }
+                self.pruneDeadWindows()
             }
         }
     }
 
-    private func prewarmCache() {
+    private static let liveRefreshLimit = 10
+
+    private static var displayIsActive: Bool {
+        guard CGDisplayIsAsleep(CGMainDisplayID()) == 0 else { return false }
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        return (session?["CGSSessionScreenIsLocked"] as? Bool) != true
+    }
+
+    private func refreshTargets() -> [WindowInfo] {
+        let skip = previewing ? currentWindow?.id : nil
+        let list = filteredWindows.filter { !$0.isWindowless && $0.id != skip }
+        guard list.count > Self.liveRefreshLimit else { return list }
+        let start = min(max(selected - Self.liveRefreshLimit / 2, 0), list.count - Self.liveRefreshLimit)
+        return Array(list[start..<(start + Self.liveRefreshLimit)])
+    }
+
+    private func pruneDeadWindows() {
+        guard Self.displayIsActive else { return }
         let started = Date()
         WindowStore.shared.refresh { snap in
-            let ws = snap.windows.allWindows
-            let liveIDs = Set(ws.map { $0.id })
+            let liveIDs = Set(snap.windows.allWindows.map { $0.id })
             // By the live CG list, not the snapshot: a window one sweep skips keeps its MRU place.
             Task.detached(priority: .utility) {
                 WindowMRU.purge(keeping: AXWindowCache.purgeDead(), since: started)
             }
-            guard SwitchPreferences.shared.showThumbnails else { return }
-            Task {
-                await WindowSnapshotter.shared.purge(keeping: liveIDs)
-                await withTaskGroup(of: Void.self) { group in
-                    for w in ws {
-                        group.addTask {
-                            _ = await WindowSnapshotter.shared.snapshot(for: w.id, force: false)
-                        }
-                    }
-                }
-            }
+            Task { await WindowSnapshotter.shared.purge(keeping: liveIDs) }
         }
     }
 
@@ -430,6 +473,14 @@ final class SwitchModel: ObservableObject {
 
     /// Taps wrap around; a held key (clamp) stops at the first and last window like native ⌘Tab (#200).
     func advance(reverse: Bool, clamp: Bool = false) {
+        if zone == .tabs {
+            moveTab(reverse ? -1 : 1, wrap: !clamp)
+            return
+        }
+        if zone == .launcher {
+            moveLauncher(reverse ? -1 : 1, wrap: !clamp)
+            return
+        }
         let list = filteredWindows
         guard !list.isEmpty else { return }
         let n = list.count
@@ -441,11 +492,29 @@ final class SwitchModel: ObservableObject {
     }
 
     func navigate(direction: HotkeyManager.Direction) {
+        if zone == .tabs {
+            navigateTabs(direction)
+            return
+        }
+        if zone == .launcher {
+            switch direction {
+            case .left: moveLauncher(-1)
+            case .right: moveLauncher(1)
+            case .up: zone = .windows
+            case .down: break
+            }
+            return
+        }
         let list = filteredWindows
         guard !list.isEmpty else { return }
         let n = list.count
-        let cols = (SwitchPreferences.shared.verticalList || mode == .spaces) ? 1
-            : PickerLayout.gridColumns(configured: SwitchPreferences.shared.gridColumns, count: windows.count)
+        let prefs = SwitchPreferences.shared
+        let flat = prefs.listLayout || mode == .spaces || prefs.pickerStyle == .headless
+        if !flat, usesBento {
+            navigateBento(direction, count: n)
+            return
+        }
+        let cols = flat ? 1 : PickerLayout.gridColumns(configured: prefs.gridColumns, count: windows.count)
         switch direction {
         case .left:  selected = (selected - 1 + n) % n
         case .right: selected = (selected + 1) % n
@@ -530,6 +599,15 @@ final class SwitchModel: ObservableObject {
     }
 
     func commit(stickyQuickTap: Bool = false) {
+        if zone == .tabs {
+            commitTab()
+            return
+        }
+        if zone == .launcher, launcherApps.indices.contains(launcherSelected) {
+            LauncherCatalog.launch(launcherApps[launcherSelected])
+            cancel()
+            return
+        }
         let list = filteredWindows
         // Sticky preselects the current window, so a quick tap flips to the previous one instead (#96).
         if stickyQuickTap, mode != .spaces, !selfFront, let front = armFrontWindowID,
@@ -552,35 +630,103 @@ final class SwitchModel: ObservableObject {
         if let cancelAndDismiss { cancelAndDismiss() } else { cancel() }
     }
 
+    func moveZone(down: Bool) {
+        if down {
+            guard zone == .windows, showsLauncher else { return }
+            zone = .launcher
+            launcherSelected = min(launcherSelected, launcherApps.count - 1)
+        } else if zone != .windows {
+            zone = .windows
+        }
+    }
+
+    func launch(_ app: LauncherApp) {
+        LauncherCatalog.launch(app)
+        if let cancelAndDismiss { cancelAndDismiss() } else { cancel() }
+    }
+
+    private func moveLauncher(_ step: Int, wrap: Bool = true) {
+        let n = launcherApps.count
+        guard n > 0 else { return }
+        let next = launcherSelected + step
+        launcherSelected = wrap ? (next + n) % n : min(max(next, 0), n - 1)
+    }
+
     /// Never block arm(): osascript per browser takes hundreds of ms, and waiting on it pumps the run loop.
     private func refreshBrowserTabs(for gen: Int) {
         BrowserTabs.refresh { [weak self] tabs in
             guard let self, self.armGeneration == gen, self.visible else { return }
             self.browserTabs = tabs
+            self.refreshLevelTabs()
         }
     }
 
     func cancel() {
+        zone = .windows
+        launcherSelected = 0
         visible = false
-        windows = []
-        thumbnails = [:]
+        stopPreview()
+        resetTabs()
         filterText = ""
         refreshTimer?.invalidate()
         refreshTimer = nil
         thumbnailTask?.cancel()
         thumbnailTask = nil
+        Task { await WindowSnapshotter.shared.cancelPending() }
+        if widgetActive {
+            selected = 0
+            return
+        }
+        windows = []
+        thumbnails = [:]
+    }
+
+    func beginWidgetSession(on screen: NSScreen?) {
+        widgetActive = true
+        mode = .allWindows
+        currentSpaceOnly = false
+        armDisplayFrame = (SwitchPreferences.shared.currentDisplayOnly && NSScreen.screens.count > 1)
+            ? screen.map(Self.cgFrame) : nil
+        refreshWidgetWindows()
+        widgetTimer?.invalidate()
+        widgetTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.refreshWidgetWindows() }
+        }
+    }
+
+    func endWidgetSession() {
+        widgetActive = false
+        widgetTimer?.invalidate()
+        widgetTimer = nil
+        guard !visible else { return }
+        windows = []
+        thumbnails = [:]
+    }
+
+    private func refreshWidgetWindows() {
+        guard widgetActive, !visible else { return }
+        let apps = LauncherCatalog.apps(for: SwitchPreferences.shared.launcherBundleIDs)
+        if apps != launcherApps { launcherApps = apps }
+        let gen = armGeneration
+        WindowStore.shared.refresh { [weak self] snap in
+            guard let self, self.widgetActive, !self.visible, self.armGeneration == gen else { return }
+            self.apply(snapshot: snap, initial: false)
+            if self.pointerWindowID == nil { self.selected = 0 }
+        }
     }
 
     private func fetchThumbnails(for windows: [WindowInfo], force: Bool, batch: Bool = false) async {
-        guard SwitchPreferences.shared.showThumbnails else {
+        let prefs = SwitchPreferences.shared
+        guard prefs.capturesWindows else {
             thumbnails = [:]
             return
         }
+        let side = prefs.captureResolution.maxSide
         var collected: [CGWindowID: NSImage] = [:]
         await withTaskGroup(of: (CGWindowID, NSImage?).self) { group in
             for w in windows {
                 group.addTask {
-                    let img = await WindowSnapshotter.shared.snapshot(for: w.id, force: force)
+                    let img = await WindowSnapshotter.shared.snapshot(for: w.id, force: force, maxSide: side)
                     return (w.id, img)
                 }
             }

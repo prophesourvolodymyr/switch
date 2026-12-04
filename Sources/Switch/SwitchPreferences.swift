@@ -250,6 +250,50 @@ final class SwitchPreferences: ObservableObject {
         didSet { UserDefaults.standard.set(showDockBadges, forKey: SwitchPreferences.showDockBadgesKey) }
     }
 
+    @Published var captureResolution: CaptureResolution {
+        didSet { UserDefaults.standard.set(captureResolution.rawValue, forKey: SwitchPreferences.captureResolutionKey) }
+    }
+
+    @Published var pickerStyle: PickerStyle {
+        didSet { UserDefaults.standard.set(pickerStyle.rawValue, forKey: SwitchPreferences.pickerStyleKey) }
+    }
+
+    @Published var layoutStyle: LayoutStyle {
+        didSet { UserDefaults.standard.set(layoutStyle.rawValue, forKey: SwitchPreferences.layoutStyleKey) }
+    }
+
+    @Published var launcherBundleIDs: [String] {
+        didSet { UserDefaults.standard.set(launcherBundleIDs, forKey: SwitchPreferences.launcherBundleIDsKey) }
+    }
+
+    @Published var livePreviewEnabled: Bool {
+        didSet { UserDefaults.standard.set(livePreviewEnabled, forKey: SwitchPreferences.livePreviewEnabledKey) }
+    }
+
+    @Published var tabLevelEnabled: Bool {
+        didSet { UserDefaults.standard.set(tabLevelEnabled, forKey: SwitchPreferences.tabLevelEnabledKey) }
+    }
+
+    @Published var widgetMode: Bool {
+        didSet { UserDefaults.standard.set(widgetMode, forKey: SwitchPreferences.widgetModeKey) }
+    }
+
+    @Published var widgetFrameString: String {
+        didSet { UserDefaults.standard.set(widgetFrameString, forKey: SwitchPreferences.widgetFrameKey) }
+    }
+
+    @Published var baseCornerRadius: Double {
+        didSet { UserDefaults.standard.set(baseCornerRadius, forKey: SwitchPreferences.baseCornerRadiusKey) }
+    }
+
+    @Published var widgetCorner: WidgetCorner {
+        didSet { UserDefaults.standard.set(widgetCorner.rawValue, forKey: SwitchPreferences.widgetCornerKey) }
+    }
+
+    @Published var widgetIdleOpacity: Double {
+        didSet { UserDefaults.standard.set(widgetIdleOpacity, forKey: SwitchPreferences.widgetIdleOpacityKey) }
+    }
+
     @Published var currentDisplayOnly: Bool {
         didSet { UserDefaults.standard.set(currentDisplayOnly, forKey: SwitchPreferences.currentDisplayOnlyKey) }
     }
@@ -360,6 +404,17 @@ final class SwitchPreferences: ObservableObject {
     nonisolated static let verticalShowStoplightsKey = "switch.verticalShowStoplights"
     nonisolated static let verticalShowPreviewKey = "switch.verticalShowPreview"
     nonisolated static let showDockBadgesKey = "switch.showDockBadges"
+    nonisolated static let captureResolutionKey = "switch.captureResolution"
+    nonisolated static let pickerStyleKey = "switch.pickerStyle"
+    nonisolated static let layoutStyleKey = "switch.layoutStyle"
+    nonisolated static let launcherBundleIDsKey = "switch.launcherBundleIDs"
+    nonisolated static let livePreviewEnabledKey = "switch.livePreviewEnabled"
+    nonisolated static let tabLevelEnabledKey = "switch.tabLevelEnabled"
+    nonisolated static let widgetModeKey = "switch.widgetMode"
+    nonisolated static let widgetFrameKey = "switch.widgetFrame"
+    nonisolated static let baseCornerRadiusKey = "switch.baseCornerRadius"
+    nonisolated static let widgetCornerKey = "switch.widgetCorner"
+    nonisolated static let widgetIdleOpacityKey = "switch.widgetIdleOpacity"
     nonisolated static let currentDisplayOnlyKey = "switch.currentDisplayOnly"
     nonisolated static let typeToFilterKey = "switch.typeToFilter"
     nonisolated static let vimNavigationKey = "switch.vimNavigation"
@@ -435,7 +490,18 @@ final class SwitchPreferences: ObservableObject {
         verticalShowStoplights = (UserDefaults.standard.object(forKey: SwitchPreferences.verticalShowStoplightsKey) as? Bool) ?? true
         verticalShowPreview = Self.storedVerticalShowPreview
         showDockBadges = UserDefaults.standard.read(SwitchPreferences.showDockBadgesKey, default: true)
-        currentDisplayOnly = UserDefaults.standard.bool(forKey: SwitchPreferences.currentDisplayOnlyKey)
+        captureResolution = CaptureResolution(rawValue: UserDefaults.standard.string(forKey: SwitchPreferences.captureResolutionKey) ?? "") ?? .standard
+        pickerStyle = PickerStyle(rawValue: UserDefaults.standard.string(forKey: SwitchPreferences.pickerStyleKey) ?? "") ?? .capture
+        layoutStyle = LayoutStyle(rawValue: UserDefaults.standard.string(forKey: SwitchPreferences.layoutStyleKey) ?? "") ?? .bento
+        launcherBundleIDs = UserDefaults.standard.stringArray(forKey: SwitchPreferences.launcherBundleIDsKey) ?? []
+        livePreviewEnabled = UserDefaults.standard.read(SwitchPreferences.livePreviewEnabledKey, default: true)
+        tabLevelEnabled = UserDefaults.standard.read(SwitchPreferences.tabLevelEnabledKey, default: true)
+        widgetMode = UserDefaults.standard.bool(forKey: SwitchPreferences.widgetModeKey)
+        widgetFrameString = UserDefaults.standard.string(forKey: SwitchPreferences.widgetFrameKey) ?? ""
+        baseCornerRadius = (UserDefaults.standard.object(forKey: SwitchPreferences.baseCornerRadiusKey) as? Double) ?? 34
+        widgetCorner = WidgetCorner(rawValue: UserDefaults.standard.string(forKey: SwitchPreferences.widgetCornerKey) ?? "") ?? .bottomRight
+        widgetIdleOpacity = (UserDefaults.standard.object(forKey: SwitchPreferences.widgetIdleOpacityKey) as? Double) ?? 0.55
+        currentDisplayOnly = UserDefaults.standard.read(SwitchPreferences.currentDisplayOnlyKey, default: true)
         let inputModes = Self.storedInputModes()
         homeRowSelection = inputModes.homeRow
         vimNavigation = inputModes.vim

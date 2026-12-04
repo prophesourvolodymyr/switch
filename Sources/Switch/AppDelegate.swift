@@ -84,6 +84,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkey.onPickSelectOnly = { present(); model.selectIndex($0) }
         hotkey.onFilterAppend = { present(); model.appendFilter($0) }
         hotkey.onFilterBackspace = { present(); model.backspaceFilter() }
+        hotkey.onZone = { present(); model.moveZone(down: $0) }
+        hotkey.onWidgetToggle = { MainActor.assumeIsolated { SwitchPreferences.shared.widgetMode.toggle() } }
+        hotkey.onSpace = { present(); model.handleSpace() }
+        hotkey.onShiftTap = { present(); model.toggleTabLevel() }
+        hotkey.onPreviewEscape = { model.stopPreview() }
+        model.onPreviewActiveChanged = { [weak hotkey] active in hotkey?.setPreviewActive(active) }
+        model.onShowPreview = { [weak window] target in window?.showPreview(for: target) ?? false }
+        model.onHidePreview = { [weak window] in window?.hidePreview() }
+        LivePreviewController.shared.onFailure = { _ in model.stopPreview() }
         hotkey.onStickyToggle = {
             SwitchPreferences.shared.stickyMode.toggle()
         }
@@ -93,12 +102,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         NSApp.appearance = NSAppearance(named: .darkAqua)
         // present() sizes the panel, so settings changes need no resize here.
-        SwitchPreferences.shared.$showThumbnails
+        Publishers.CombineLatest(SwitchPreferences.shared.$showThumbnails, SwitchPreferences.shared.$pickerStyle)
+            .map { $0 && $1 == .capture }
+            .removeDuplicates()
             .dropFirst()
             .sink { [weak self] enabled in
                 if enabled && CGPreflightScreenCaptureAccess() == false {
                     self?.showOnboarding()
                 }
+            }
+            .store(in: &cancellables)
+        SwitchPreferences.shared.$widgetMode
+            .dropFirst()
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.applyWidgetMode(animated: true) }
             }
             .store(in: &cancellables)
         SwitchPreferences.shared.$hideMenuBarIcon
@@ -111,6 +130,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.model = model
         self.hotkey = hotkey
         self.window = window
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated { window.prewarm() }
+        }
         self.hostService = ControlHostService()
         self.statusBar = StatusBarController(
             showSwitcher: { [weak self] in self?.showSwitcher() },
@@ -131,6 +153,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Hotkeys need only Accessibility; a missing or reset Screen Recording grant just loses thumbnails (#198).
         startServicesIfNeeded()
         if !PermissionStatusModel.requiredGranted { showOnboarding() }
+        if SwitchPreferences.shared.widgetMode {
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated { self?.applyWidgetMode(animated: false) }
+            }
+        }
 
         // Background poll: as soon as Accessibility is granted, install the tap.
         permsTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] timer in
@@ -265,6 +292,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window?.dismiss()
     }
 
+    @MainActor private func applyWidgetMode(animated: Bool) {
+        guard let window, let model else { return }
+        if SwitchPreferences.shared.widgetMode {
+            window.enterWidget(animated: animated)
+            model.beginWidgetSession(on: window.widgetHostScreen)
+        } else {
+            window.exitWidget(animated: animated)
+            model.endWidgetSession()
+        }
+    }
+
     private func cancelPendingPresent() {
         pendingPresent?.cancel()
         pendingPresent = nil
@@ -277,7 +315,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The tap is live now; onboarding or Sparkle went .regular only while it couldn't be, whatever window is still up.
         NSApp.setActivationPolicy(.accessory)
         WindowStore.shared.refresh()
-        MainActor.assumeIsolated { model?.startPrewarm() }
+        MainActor.assumeIsolated { model?.startMaintenance() }
         focusTracker?.start()
     }
 

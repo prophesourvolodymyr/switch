@@ -29,6 +29,10 @@ enum BrowserTabs {
         Browser(name: "Vivaldi", bundleID: "com.vivaldi.Vivaldi", processName: "Vivaldi", script: chromiumScript(name: "Vivaldi"))
     ]
 
+    static func handles(bundleID: String?) -> Bool {
+        browsers.contains { $0.bundleID == bundleID }
+    }
+
     static func snapshot() -> [BrowserTab] {
         browsers.flatMap { browser in
             guard !NSRunningApplication.runningApplications(withBundleIdentifier: browser.bundleID).isEmpty else { return [BrowserTab]() }

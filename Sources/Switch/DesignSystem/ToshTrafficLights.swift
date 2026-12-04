@@ -38,19 +38,28 @@ enum ToshTrafficLightKind: CaseIterable, Hashable {
 
     fileprivate var base: Color {
         switch self {
-        case .close: Color(red: 1.00, green: 0.30, blue: 0.27)
-        case .minimize: Color(red: 1.00, green: 0.70, blue: 0.12)
-        case .zoom: Color(red: 0.14, green: 0.76, blue: 0.27)
-        case .quit: Color(red: 0.60, green: 0.38, blue: 0.92)
+        case .close: Color(red: 1.00, green: 0.23, blue: 0.20)
+        case .minimize: Color(red: 1.00, green: 0.74, blue: 0.05)
+        case .zoom: Color(red: 0.10, green: 0.80, blue: 0.25)
+        case .quit: Color(red: 0.58, green: 0.34, blue: 0.94)
         }
     }
 
     fileprivate var lit: Color {
         switch self {
-        case .close: Color(red: 1.00, green: 0.58, blue: 0.54)
-        case .minimize: Color(red: 1.00, green: 0.86, blue: 0.46)
-        case .zoom: Color(red: 0.50, green: 0.92, blue: 0.54)
-        case .quit: Color(red: 0.78, green: 0.62, blue: 1.00)
+        case .close: Color(red: 1.00, green: 0.45, blue: 0.40)
+        case .minimize: Color(red: 1.00, green: 0.87, blue: 0.30)
+        case .zoom: Color(red: 0.38, green: 0.93, blue: 0.46)
+        case .quit: Color(red: 0.73, green: 0.55, blue: 1.00)
+        }
+    }
+
+    fileprivate var deep: Color {
+        switch self {
+        case .close: Color(red: 0.80, green: 0.08, blue: 0.09)
+        case .minimize: Color(red: 0.88, green: 0.50, blue: 0.00)
+        case .zoom: Color(red: 0.03, green: 0.54, blue: 0.15)
+        case .quit: Color(red: 0.40, green: 0.20, blue: 0.74)
         }
     }
 }
@@ -63,38 +72,51 @@ struct ToshTrafficLightOrb: View {
 
     private static let restBase = Color(white: 0.34)
     private static let restLit = Color(white: 0.52)
+    private static let restDeep = Color(white: 0.22)
 
     var body: some View {
         let d = diameter
         let base = isLit ? kind.base : Self.restBase
         let lit = isLit ? kind.lit : Self.restLit
+        let deep = isLit ? kind.deep : Self.restDeep
         let rim = max(0.6, d * 0.058)
         ZStack {
             Circle()
-                .fill(LinearGradient(colors: [lit, base], startPoint: .top, endPoint: .bottom))
+                .fill(LinearGradient(colors: [lit, base, deep], startPoint: .top, endPoint: .bottom))
             Circle()
                 .fill(RadialGradient(
-                    colors: [Color.white.opacity(isLit ? 0.42 : 0.16), .clear],
+                    stops: [
+                        .init(color: .clear, location: 0),
+                        .init(color: .clear, location: 0.56),
+                        .init(color: deep.opacity(isLit ? 0.78 : 0.45), location: 1),
+                    ],
+                    center: .center,
+                    startRadius: 0,
+                    endRadius: d * 0.5
+                ))
+            Circle()
+                .fill(RadialGradient(
+                    colors: [Color.white.opacity(isLit ? 0.30 : 0.14), .clear],
                     center: UnitPoint(x: 0.5, y: 1.08),
                     startRadius: 0,
-                    endRadius: d * 0.62
+                    endRadius: d * 0.58
                 ))
             Ellipse()
                 .fill(LinearGradient(
-                    colors: [Color.white.opacity(isLit ? 0.92 : 0.38), Color.white.opacity(0.04)],
+                    colors: [Color.white.opacity(isLit ? 0.70 : 0.30), Color.white.opacity(0.02)],
                     startPoint: .top,
                     endPoint: .bottom
                 ))
-                .frame(width: d * 0.64, height: d * 0.40)
-                .offset(y: -d * 0.25)
+                .frame(width: d * 0.58, height: d * 0.32)
+                .offset(y: -d * 0.27)
             Circle()
                 .strokeBorder(
                     LinearGradient(
                         stops: [
-                            .init(color: Color.white.opacity(isLit ? 0.80 : 0.36), location: 0),
-                            .init(color: Color.white.opacity(0.12), location: 0.36),
-                            .init(color: Color.white.opacity(0.12), location: 0.64),
-                            .init(color: Color.white.opacity(isLit ? 0.60 : 0.26), location: 1),
+                            .init(color: Color.white.opacity(isLit ? 0.62 : 0.36), location: 0),
+                            .init(color: Color.white.opacity(0.10), location: 0.36),
+                            .init(color: Color.white.opacity(0.10), location: 0.64),
+                            .init(color: Color.white.opacity(isLit ? 0.46 : 0.26), location: 1),
                         ],
                         startPoint: .top,
                         endPoint: .bottom

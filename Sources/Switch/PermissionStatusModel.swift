@@ -10,7 +10,7 @@ final class PermissionStatusModel: ObservableObject {
 
     private var timer: Timer?
 
-    var requiresScreenCapture: Bool { SwitchPreferences.shared.showThumbnails }
+    var requiresScreenCapture: Bool { SwitchPreferences.shared.capturesWindows }
     var allGranted: Bool { accessibility && (!requiresScreenCapture || screenCapture) }
 
     /// Live check of the same rule, for callers outside the onboarding UI.
