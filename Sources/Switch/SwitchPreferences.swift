@@ -23,7 +23,7 @@ final class SwitchPreferences: ObservableObject {
     nonisolated static let defaultGridPanelWidth = 880.0
     nonisolated static let defaultListPanelWidth = 520.0
     nonisolated static let minListPanelWidth = 460.0  // the default hint strip keeps its padding
-    nonisolated static let defaultPickerActivationDelay = 130.0
+    nonisolated static let defaultPickerActivationDelay = 80.0
     nonisolated static let compactThumbnailHeight = 72.0
 
     // For the event tap and panel sizing, which read defaults directly instead of this main-actor state.
@@ -314,6 +314,26 @@ final class SwitchPreferences: ObservableObject {
         didSet { UserDefaults.standard.set(cardCornerRadius, forKey: SwitchPreferences.cardCornerRadiusKey) }
     }
 
+    @Published var groupByWorkspace: Bool {
+        didSet { UserDefaults.standard.set(groupByWorkspace, forKey: SwitchPreferences.groupByWorkspaceKey) }
+    }
+
+    @Published var recentWindowCount: Int {
+        didSet { UserDefaults.standard.set(recentWindowCount, forKey: SwitchPreferences.recentWindowCountKey) }
+    }
+
+    @Published var tabWidgetShortcut: Bool {
+        didSet { UserDefaults.standard.set(tabWidgetShortcut, forKey: SwitchPreferences.tabWidgetShortcutKey) }
+    }
+
+    @Published var scrollSpeed: Double {
+        didSet { UserDefaults.standard.set(scrollSpeed, forKey: SwitchPreferences.scrollSpeedKey) }
+    }
+
+    @Published var titlePills: Bool {
+        didSet { UserDefaults.standard.set(titlePills, forKey: SwitchPreferences.titlePillsKey) }
+    }
+
     @Published var currentDisplayOnly: Bool {
         didSet { UserDefaults.standard.set(currentDisplayOnly, forKey: SwitchPreferences.currentDisplayOnlyKey) }
     }
@@ -440,6 +460,11 @@ final class SwitchPreferences: ObservableObject {
     nonisolated static let cardGlassKey = "switch.cardGlass"
     nonisolated static let cardGlassTintKey = "switch.cardGlassTint"
     nonisolated static let cardCornerRadiusKey = "switch.cardCornerRadius"
+    nonisolated static let groupByWorkspaceKey = "switch.groupByWorkspace"
+    nonisolated static let recentWindowCountKey = "switch.recentWindowCount"
+    nonisolated static let tabWidgetShortcutKey = "switch.tabWidgetShortcut"
+    nonisolated static let scrollSpeedKey = "switch.scrollSpeed"
+    nonisolated static let titlePillsKey = "switch.titlePills"
     nonisolated static let currentDisplayOnlyKey = "switch.currentDisplayOnly"
     nonisolated static let typeToFilterKey = "switch.typeToFilter"
     nonisolated static let vimNavigationKey = "switch.vimNavigation"
@@ -531,6 +556,11 @@ final class SwitchPreferences: ObservableObject {
         cardGlass = CardGlass(rawValue: UserDefaults.standard.string(forKey: SwitchPreferences.cardGlassKey) ?? "") ?? .clear
         cardGlassTint = (UserDefaults.standard.object(forKey: SwitchPreferences.cardGlassTintKey) as? Double) ?? 0.06
         cardCornerRadius = (UserDefaults.standard.object(forKey: SwitchPreferences.cardCornerRadiusKey) as? Double) ?? 24
+        groupByWorkspace = UserDefaults.standard.read(SwitchPreferences.groupByWorkspaceKey, default: true)
+        recentWindowCount = min(max(UserDefaults.standard.read(SwitchPreferences.recentWindowCountKey, default: 6), 2), 12)
+        tabWidgetShortcut = UserDefaults.standard.read(SwitchPreferences.tabWidgetShortcutKey, default: true)
+        scrollSpeed = min(max(UserDefaults.standard.read(SwitchPreferences.scrollSpeedKey, default: 1.8), 1), 4)
+        titlePills = UserDefaults.standard.read(SwitchPreferences.titlePillsKey, default: true)
         currentDisplayOnly = UserDefaults.standard.read(SwitchPreferences.currentDisplayOnlyKey, default: true)
         let inputModes = Self.storedInputModes()
         homeRowSelection = inputModes.homeRow

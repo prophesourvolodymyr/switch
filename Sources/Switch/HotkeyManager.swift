@@ -15,6 +15,7 @@ final class HotkeyManager {
         var currentDisplayOnly = false
         /// Shift held at arm: start from the least-recent window, like native ⌘⇧Tab (#144).
         var reverse = false
+        var tabs = false
     }
 
     private static let armSlots: [(slot: HotkeyConfig.Slot, style: ArmStyle)] = [
@@ -562,7 +563,11 @@ final class HotkeyManager {
         effective.sticky = style.sticky
             || UserDefaults.standard.bool(forKey: SwitchPreferences.stickyModeKey)
             || UserDefaults.standard.bool(forKey: SwitchPreferences.widgetModeKey)
-        effective.reverse = shift
+        let opensTabs = shift && style.mode == .allWindows
+            && UserDefaults.standard.read(SwitchPreferences.tabWidgetShortcutKey, default: true)
+            && !UserDefaults.standard.bool(forKey: SwitchPreferences.widgetModeKey)
+        effective.tabs = opensTabs
+        effective.reverse = shift && !opensTabs
         stateLock.lock()
         let isFirst = armed == nil
         if isFirst {

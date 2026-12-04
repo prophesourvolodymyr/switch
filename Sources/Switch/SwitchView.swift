@@ -21,7 +21,7 @@ enum PickerLayout {
     }
     static let tilePadding: CGFloat = 9
     static let tileTitleSpacing: CGFloat = 7
-    static let tileTitleHeight: CGFloat = 16
+    static let tileTitleHeight: CGFloat = 22
     /// A tile's height beyond its thumbnail.
     static let tileExtraHeight = tilePadding * 2 + tileTitleSpacing + tileTitleHeight
     static let launcherHeight: CGFloat = 64
@@ -31,7 +31,8 @@ enum PickerLayout {
     static let headlessIcon: CGFloat = 132
     static let widgetGrabberHeight: CGFloat = 22
     static let widgetWidth: CGFloat = 320
-    static let tabStripHeight: CGFloat = 58
+    static let tabStripHeight: CGFloat = 64
+    static let searchBarHeight: CGFloat = 62
 }
 
 struct SwitchView: View {
@@ -141,8 +142,13 @@ struct SwitchView: View {
         VStack(spacing: 0) {
             if prefs.widgetMode { widgetGrabber }
             if showHeader { header }
-            if prefs.pickerStyle == .headless && !prefs.widgetMode { headlessCard } else { grid }
-            if model.showsTabStrip && !prefs.widgetMode { tabStrip }
+            if model.tabWidgetActive {
+                TabWidgetGrid()
+            } else if prefs.pickerStyle == .headless && !prefs.widgetMode {
+                headlessCard
+            } else {
+                grid
+            }
         }
         .frame(width: model.mainSize.width, height: model.mainSize.height)
         .clipShape(baseShape)
@@ -156,12 +162,20 @@ struct SwitchView: View {
         }
     }
 
+    private var accessoryState: PickerAccessoryState {
+        PickerAccessoryState(search: model.showsSearchBar, tabs: model.showsTabStrip && !prefs.widgetMode, launcher: model.showsLauncher)
+    }
+
     var body: some View {
         VStack(spacing: PickerLayout.launcherGap) {
             mainBase
-            if model.showsLauncher { LauncherStrip() }
+            if accessoryState.search { PickerSearchBar().transition(.pickerAccessory) }
+            if accessoryState.tabs { TabStripBase().transition(.pickerAccessory) }
+            if accessoryState.launcher { LauncherStrip().transition(.pickerAccessory) }
         }
+        .animation(switcherAnimation(.spring(response: 0.34, dampingFraction: 0.84)), value: accessoryState)
         .frame(width: model.panelSize.width, height: model.panelSize.height, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)
         .onChange(of: model.visible) { _, isVisible in
             if isVisible {
@@ -198,6 +212,10 @@ struct SwitchView: View {
         .frame(height: PickerLayout.headerHeight)
     }
 
+    private static func headerID(_ section: PickerSection) -> String {
+        "section-\(section.key.id)"
+    }
+
     private var grid: some View {
         ZStack {
             let list = model.filteredWindows
@@ -208,40 +226,13 @@ struct SwitchView: View {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
                         if isList {
-                            LazyVStack(spacing: PickerLayout.listRowSpacing) {
-                                ForEach(Array(list.enumerated()), id: \.element.id) { idx, w in
-                                    listRow(window: w, index: idx)
-                                        .id(w.id)
-                                }
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 1) // room for the selection ring's stroke
-                        } else if model.usesBento {
-                            let layout = model.bentoLayout(for: list, contentWidth: model.bentoContentWidth, columns: model.bentoColumns)
-                            BentoFlow(frames: layout.frames, size: layout.contentSize) {
-                                ForEach(Array(list.enumerated()), id: \.element.id) { idx, w in
-                                    tile(window: w, index: idx, thumbHeight: layout.thumbHeights[idx])
-                                        .id(w.id)
-                                }
-                            }
-                            .frame(width: layout.contentSize.width, height: layout.contentSize.height)
-                            .padding(.horizontal, PickerLayout.gridHorizontalPadding)
-                            .padding(.top, PickerLayout.gridTopPadding)
-                            .padding(.bottom, PickerLayout.gridBottomPadding)
+                            listContent(list)
                         } else {
-                            LazyVGrid(columns: gridColumns, spacing: PickerLayout.gridSpacing) {
-                                ForEach(Array(list.enumerated()), id: \.element.id) { idx, w in
-                                    tile(window: w, index: idx)
-                                        .id(w.id)
-                                }
-                            }
-                            .padding(.horizontal, PickerLayout.gridHorizontalPadding)
-                            .padding(.top, PickerLayout.gridTopPadding)
-                            .padding(.bottom, PickerLayout.gridBottomPadding)
+                            gridContent(list)
                         }
                     }
                     // Initial too: the ScrollView is rebuilt each arm in the same update that sets the selection.
-                    .onChange(of: model.selected, initial: true) { _, new in
+                    .onChange(of: model.selected, initial: true) { old, new in
                         // Skip auto-scroll when selection came from mouse hover;
                         // user is already looking at where they're pointing.
                         if lastSelectionFromMouse {
@@ -250,9 +241,13 @@ struct SwitchView: View {
                         }
                         let cur = model.filteredWindows
                         guard cur.indices.contains(new) else { return }
-                        withAnimation(switcherAnimation(.easeInOut(duration: 0.22))) {
-                            // nil anchor: the least scroll that shows the whole row.
-                            proxy.scrollTo(cur[new].id, anchor: nil)
+                        withAnimation(switcherAnimation(.easeInOut(duration: 0.14))) {
+                            if new < old, let section = model.sections.first(where: { $0.hasTitle && $0.range.lowerBound == new }) {
+                                proxy.scrollTo(Self.headerID(section), anchor: nil)
+                            } else {
+                                // nil anchor: the least scroll that shows the whole row.
+                                proxy.scrollTo(cur[new].id, anchor: nil)
+                            }
                         }
                     }
                     // The list's padding sits outside the viewport so a scroll always ends on whole rows (#132).
@@ -262,6 +257,60 @@ struct SwitchView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func listContent(_ list: [WindowInfo]) -> some View {
+        let sections = model.sections
+        return LazyVStack(spacing: PickerLayout.listRowSpacing) {
+            if sections.isEmpty {
+                ForEach(Array(list.enumerated()), id: \.element.id) { idx, w in
+                    listRow(window: w, index: idx)
+                        .id(w.id)
+                }
+            } else {
+                ForEach(Array(sections.enumerated()), id: \.element.key.id) { sectionIndex, section in
+                    if section.hasTitle {
+                        PickerSectionHeader(key: section.key)
+                            .padding(.top, sectionIndex == 0 ? 0 : PickerGridLayout.sectionGap - PickerLayout.listRowSpacing)
+                            .padding(.bottom, PickerGridLayout.headerGap - PickerLayout.listRowSpacing)
+                            .id(Self.headerID(section))
+                    }
+                    ForEach(section.range, id: \.self) { idx in
+                        if list.indices.contains(idx) {
+                            listRow(window: list[idx], index: idx)
+                                .id(list[idx].id)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 1) // room for the selection ring's stroke
+    }
+
+    private func gridContent(_ list: [WindowInfo]) -> some View {
+        let layout = model.gridLayout(for: list, contentWidth: model.bentoContentWidth, columns: model.bentoColumns)
+        let sections = model.sections
+        return PickerFlow(frames: layout.allFrames, size: layout.contentSize) {
+            ForEach(layout.headers) { header in
+                if sections.indices.contains(header.section) {
+                    PickerSectionHeader(key: sections[header.section].key)
+                        .id(Self.headerID(sections[header.section]))
+                }
+            }
+            ForEach(Array(list.enumerated()), id: \.element.id) { idx, w in
+                tile(
+                    window: w,
+                    index: idx,
+                    thumbHeight: layout.thumbHeights.indices.contains(idx) ? layout.thumbHeights[idx] : CGFloat(prefs.thumbnailHeight)
+                )
+                .id(w.id)
+            }
+        }
+        .frame(width: layout.contentSize.width, height: layout.contentSize.height)
+        .padding(.horizontal, PickerLayout.gridHorizontalPadding)
+        .padding(.top, PickerLayout.gridTopPadding)
+        .padding(.bottom, PickerLayout.gridBottomPadding)
     }
 
     private var emptyState: some View {
@@ -274,76 +323,6 @@ struct SwitchView: View {
                 .foregroundStyle(.secondary)
         }
         .transition(.scale(scale: 0.98).combined(with: .opacity))
-    }
-
-    private var tabStrip: some View {
-        let tabs = model.stripTabs
-        return VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 6) {
-                Text(model.tabStripTitle)
-                    .font(.system(size: 11.5, weight: .bold))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                if model.tabsLoading {
-                    ProgressView().controlSize(.mini)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 22)
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        if tabs.isEmpty {
-                            Text(model.tabsLoading ? "Looking for tabs…" : "No tabs here")
-                                .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(.tertiary)
-                                .padding(.vertical, 6)
-                        }
-                        ForEach(Array(tabs.enumerated()), id: \.element.id) { index, tab in
-                            tabChip(tab, focused: model.zone == .tabs && model.tabSelected == index)
-                                .id(tab.id)
-                        }
-                    }
-                    .padding(.horizontal, 22)
-                }
-                .onChange(of: model.tabSelected) { _, new in
-                    guard model.zone == .tabs, tabs.indices.contains(new) else { return }
-                    withAnimation(switcherAnimation(.easeInOut(duration: 0.18))) {
-                        proxy.scrollTo(tabs[new].id, anchor: .center)
-                    }
-                }
-            }
-        }
-        .frame(height: PickerLayout.tabStripHeight - 8, alignment: .top)
-        .padding(.bottom, 8)
-    }
-
-    private func tabChip(_ tab: PickerTab, focused: Bool) -> some View {
-        Button {
-            model.activateTab(tab)
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: tab.symbol)
-                Text(tab.title.isEmpty ? tab.appName : tab.title).lineLimit(1)
-                if tab.isCurrent {
-                    Circle().fill(prefs.accent.color).frame(width: 5, height: 5)
-                }
-            }
-            .font(.system(size: 11, weight: focused ? .bold : .medium))
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background {
-                ZStack {
-                    ToshCardGlass(shape: Capsule(), interactive: true, flat: Color.white.opacity(0.08))
-                    if focused { Capsule().fill(prefs.accent.color.opacity(0.30)) }
-                }
-            }
-            .overlay(Capsule().strokeBorder(focused ? prefs.accent.color : Color.clear, lineWidth: 1.5))
-        }
-        .buttonStyle(.plain)
-        .help([tab.appName, tab.detail].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-        .accessibilityLabel(tab.title.isEmpty ? tab.appName : tab.title)
     }
 
     private func stoplights(for window: WindowInfo) -> some View {
@@ -387,12 +366,7 @@ struct SwitchView: View {
         .allowsHitTesting(!prefs.disableMouse)
     }
 
-    private var gridColumns: [GridItem] {
-        let n = PickerLayout.gridColumns(configured: prefs.gridColumns, count: model.windows.count)
-        return Array(repeating: GridItem(.flexible(), spacing: PickerLayout.gridSpacing), count: n)
-    }
-
-    private func tile(window: WindowInfo, index: Int, thumbHeight: CGFloat? = nil) -> some View {
+    private func tile(window: WindowInfo, index: Int, thumbHeight: CGFloat) -> some View {
         let selected = index == model.selected
         let hovered = hoveredID == window.id
         let icon = appIcon(for: window)
@@ -418,8 +392,7 @@ struct SwitchView: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: thumbHeight ?? (prefs.capturesWindows ? prefs.thumbnailHeight : SwitchPreferences.compactThumbnailHeight)
-                * PickerLayout.tileScale(configured: prefs.gridColumns, count: model.windows.count))
+            .frame(height: thumbHeight)
             .clipShape(RoundedRectangle(cornerRadius: max(cardRadius - PickerLayout.tilePadding, 4), style: .continuous))
             .overlay(alignment: .topLeading) {
                 if prefs.showStoplights && !window.isWindowless {
@@ -446,25 +419,13 @@ struct SwitchView: View {
             }
             .overlay(alignment: .bottomTrailing) { windowBadge(for: window).padding(7) }
 
-            HStack(spacing: 6) {
-                let titleFirst = prefs.showTitleFirst && !window.title.isEmpty
-                Text(titleFirst ? window.title : window.appName)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                if !window.title.isEmpty {
-                    Text("·")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.tertiary)
-                    Text(titleFirst ? window.appName : window.title)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-            }
-            .frame(height: PickerLayout.tileTitleHeight)
-            .padding(.horizontal, 2)
+            let titleFirst = prefs.showTitleFirst && !window.title.isEmpty
+            TitlePill(
+                primary: titleFirst ? window.title : window.appName,
+                secondary: window.title.isEmpty ? nil : (titleFirst ? window.appName : window.title),
+                active: selected || hovered,
+                selected: selected
+            )
         }
         .padding(PickerLayout.tilePadding)
         .background { ToshCardGlass(shape: RoundedRectangle(cornerRadius: cardRadius, style: .continuous)) }
@@ -508,6 +469,7 @@ struct SwitchView: View {
                         .lineLimit(1)
                 }
             }
+            .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
             Spacer(minLength: 6)
             if !isSpaceMode && prefs.showStoplights && prefs.verticalShowStoplights && !window.isWindowless {
                 stoplights(for: window)
@@ -568,17 +530,8 @@ struct SwitchView: View {
     }
 
     private func appIcon(for window: WindowInfo) -> NSImage? {
-        let key = window.bundleID ?? "pid:\(window.pid)"
-        if let cached = Self.iconCache[key] { return cached }
-        // By bundle first: Steam's windows belong to its icon-less helper (#206).
-        let app = window.bundleID.flatMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0).first }
-        guard let icon = (app ?? NSRunningApplication(processIdentifier: window.pid))?.icon else { return nil }
-        if Self.iconCache.count > 256 { Self.iconCache.removeAll() }
-        Self.iconCache[key] = icon
-        return icon
+        AppIcons.icon(bundleID: window.bundleID, pid: window.pid)
     }
-
-    private static var iconCache: [String: NSImage] = [:]
 }
 
 extension SwitchView {
@@ -651,7 +604,7 @@ extension SwitchView {
     }
 }
 
-private struct SelectionChrome: ViewModifier {
+struct SelectionChrome: ViewModifier {
     let selected: Bool
     let hovered: Bool
     let cornerRadius: CGFloat
@@ -698,25 +651,5 @@ extension WindowInfo {
         if isWindowless { return "NO WINDOWS" }
         guard isCrossSpace else { return nil }
         return spaceLabel?.uppercased() ?? "OTHER SPACE"
-    }
-}
-
-private struct BentoFlow: Layout {
-    let frames: [CGRect]
-    let size: CGSize
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        size
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (index, subview) in subviews.enumerated() where frames.indices.contains(index) {
-            let frame = frames[index]
-            subview.place(
-                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
-                anchor: .topLeading,
-                proposal: ProposedViewSize(width: frame.width, height: frame.height)
-            )
-        }
     }
 }

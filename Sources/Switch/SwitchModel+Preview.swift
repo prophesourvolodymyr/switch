@@ -6,6 +6,7 @@ extension SwitchModel {
             appendFilter(" ")
             return
         }
+        guard !tabWidgetActive else { return }
         togglePreview()
     }
 

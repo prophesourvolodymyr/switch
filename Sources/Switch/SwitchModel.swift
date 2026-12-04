@@ -14,6 +14,8 @@ final class SwitchModel: ObservableObject {
     @Published var filterText: String = "" { didSet { refilter(); filterDidChange() } }
     /// `windows` narrowed and ranked by `filterText`. Stored: the view reads it several times per pass.
     private(set) var filteredWindows: [WindowInfo] = []
+    private(set) var sections: [PickerSection] = []
+    var sectionKeys: [CGWindowID: PickerSectionKey] = [:]
     @Published var panelSize = CGSize(width: 880, height: 560)
     /// Effective sticky for this invocation: global pref or a dedicated sticky binding (#131).
     @Published var stickySession = false
@@ -44,11 +46,22 @@ final class SwitchModel: ObservableObject {
     var onShowPreview: ((WindowInfo) -> Bool)?
     var onHidePreview: (() -> Void)?
     var onPreviewActiveChanged: ((Bool) -> Void)?
-    var bentoCache: (key: Int, layout: BentoLayout)?
+    var gridCache: [Int: PickerGridLayout] = [:]
+    @Published var tabWidgetActive = false
+    @Published var tabCards: [TabCard] = [] { didSet { refilterTabCards() } }
+    @Published var tabCardSelected = 0
+    @Published var tabWidgetLoading = false
+    var filteredTabCards: [TabCard] = []
+    var tabCardSections: [PickerSection] = []
+    var tabWidgetTask: Task<Void, Never>?
+    var tabWidgetPreselect = false
+    var tabWidgetFetching = false
+    var tabWidgetAwaitingBrowser = false
+    var tabGridCache: [Int: PickerGridLayout] = [:]
     private var currentSpaceOnly = false
     /// Picker display in CGWindow coordinates, captured at arm. Nil when the display filter is off.
     private var armDisplayFrame: CGRect?
-    private var armFrontWindowID: CGWindowID?
+    var armFrontWindowID: CGWindowID?
     private var armReverse = false
     /// Each listed window's position in the snapshot's z-order, for ranking unstamped windows by recency.
     private var zOrder: [CGWindowID: Int] = [:]
@@ -60,9 +73,9 @@ final class SwitchModel: ObservableObject {
 
     private var refreshTimer: Timer?
     private var maintenanceTimer: Timer?
-    private var armGeneration = 0
-    private var armFrontmostPID: pid_t?
-    private var armFrontmostBundleID: String?
+    var armGeneration = 0
+    var armFrontmostPID: pid_t?
+    var armFrontmostBundleID: String?
     private var armSelfHadKeyWindow = false
     private var quitPIDs: Set<pid_t> = []
     private var thumbnailTask: Task<Void, Never>?
@@ -78,7 +91,13 @@ final class SwitchModel: ObservableObject {
 
     private func refilter() {
         let q = Self.norm(filterText)
-        guard !q.isEmpty else { filteredWindows = windows; return }
+        guard !q.isEmpty else {
+            filteredWindows = windows
+            let grouped = !sectionKeys.isEmpty && mode != .spaces && !SwitchPreferences.shared.widgetMode
+            sections = grouped ? PickerSections.runs(windows) { sectionKeys[$0.id] } : []
+            return
+        }
+        sections = []
         let scored: [(WindowInfo, Bool, Int)] = windows.compactMap { w in
             if let a = Self.fuzzyScore(pattern: q, target: Self.norm(w.appName)) { return (w, true, a) }
             let title = Self.fuzzyScore(pattern: q, target: Self.norm(w.title))
@@ -106,14 +125,16 @@ final class SwitchModel: ObservableObject {
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 
-    /// Shared with the panel sizer so it reserves the header only when the view draws one: the typed filter.
-    var showsHeader: Bool { !filterText.isEmpty }
+    /// Shared with the panel sizer: the widget keeps its typed filter in a header inside the base; the picker shows a search bar below it.
+    var showsHeader: Bool { !filterText.isEmpty && SwitchPreferences.shared.widgetMode }
+
+    var showsSearchBar: Bool { !filterText.isEmpty && !SwitchPreferences.shared.widgetMode }
 
     // The panel never takes focus, so VoiceOver's cursor never reaches it: speak the selection instead.
     // Once per window: the refresh timer reassigns the same selection.
     private var announcedID: CGWindowID?
     private func announceSelection() {
-        guard visible, NSWorkspace.shared.isVoiceOverEnabled, let w = selectedWindow, w.id != announcedID else { return }
+        guard visible, !tabWidgetActive, NSWorkspace.shared.isVoiceOverEnabled, let w = selectedWindow, w.id != announcedID else { return }
         announcedID = w.id
         let text = [w.appName, w.title, w.badgeText?.lowercased()].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
@@ -160,13 +181,19 @@ final class SwitchModel: ObservableObject {
         launcherSelected = 0
         launcherApps = LauncherCatalog.apps(for: SwitchPreferences.shared.launcherBundleIDs)
         resetTabs()
-        browserTabs = browserTabs.filter { BrowserTabs.isRunning($0) }
+        resetTabWidget()
+        let runningBrowsers = Set(browserTabs.map(\.bundleID).filter { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty })
+        browserTabs = browserTabs.filter { runningBrowsers.contains($0.bundleID) }
         refreshBrowserTabs(for: gen)
         pointerWindowID = nil
         let frontApp = NSWorkspace.shared.frontmostApplication
         armFrontmostPID = frontApp?.processIdentifier
         armFrontmostBundleID = frontApp?.bundleIdentifier
         armSelfHadKeyWindow = NSApp.keyWindow.map { !($0 is SwitcherWindow) } ?? false
+        tabWidgetActive = style.tabs
+        tabWidgetPreselect = style.tabs
+        tabWidgetLoading = style.tabs
+        tabWidgetAwaitingBrowser = style.tabs && BrowserTabs.handles(bundleID: armFrontmostBundleID)
         if let snap = WindowStore.shared.current {
             apply(snapshot: snap, initial: true)
         } else {
@@ -194,6 +221,7 @@ final class SwitchModel: ObservableObject {
         zOrder = Dictionary(snapshot.windows.allWindows.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
 
         let final: [WindowInfo]
+        var keys: [CGWindowID: PickerSectionKey] = [:]
         if mode == .spaces {
             let active = Int(CGSGetActiveSpace(CGSMainConnectionID()))
             final = snapshot.windows.spaceRepresentatives.map { rep in
@@ -202,10 +230,15 @@ final class SwitchModel: ObservableObject {
                 return out
             }
         } else {
-            final = buildWindowList(from: snapshot.windows)
+            let arranged = arrange(buildWindowList(from: snapshot.windows))
+            final = arranged.windows
+            keys = arranged.keys
         }
-        let changed = final != windows
-        if changed { windows = final }
+        let changed = final != windows || keys != sectionKeys
+        if changed {
+            sectionKeys = keys
+            windows = final
+        }
 
         if initial {
             // The front app's newest window, listed or not: one opened since the last sweep is the real front.
@@ -244,6 +277,9 @@ final class SwitchModel: ObservableObject {
                 selected = max(list.count - 1, 0)
             }
         }
+
+        if tabWidgetActive && (changed || initial) { tabWidgetWindowsChanged() }
+        if initial && !tabWidgetActive { learnFrontTabs() }
 
         thumbnailTask?.cancel()
         guard visible || initial else {
@@ -326,8 +362,8 @@ final class SwitchModel: ObservableObject {
         } else {
             ws = WindowMRU.sorted(active, frontmost: activeFront) + WindowMRU.sorted(cross, frontmost: nil)
         }
-        var final = ws
-        if SwitchPreferences.shared.includeWindowlessApps && mode == .allWindows && armDisplayFrame == nil {
+        var final = tabWidgetActive ? ws.filter(isTabWidgetCandidate) : ws
+        if SwitchPreferences.shared.includeWindowlessApps && mode == .allWindows && armDisplayFrame == nil && !tabWidgetActive {
             let switchablePIDs = full.allPIDs
             // Steam's windows are listed under its helper's pid (#206). Only such hosted
             // bundles count, so a second, windowless instance of an app still shows.
@@ -366,7 +402,20 @@ final class SwitchModel: ObservableObject {
         return final
     }
 
-    func closeSelected() { selectedWindow.map(close) }
+    private func arrange(_ list: [WindowInfo]) -> PickerGrouping.Result {
+        let prefs = SwitchPreferences.shared
+        guard prefs.groupByWorkspace, !prefs.staticOrder, !prefs.widgetMode, !tabWidgetActive, mode != .spaces else {
+            return PickerGrouping.Result(windows: list, keys: [:])
+        }
+        let metadata = WindowEnumerator.spaceMetadata(cid: CGSMainConnectionID())
+        let spaces = PickerGrouping.Spaces(currentIDs: metadata.currentSpaces, order: metadata.order, labels: metadata.labels)
+        return PickerGrouping.arrange(list, recentCount: prefs.recentWindowCount, spaces: spaces)
+    }
+
+    func closeSelected() {
+        guard !tabWidgetActive else { return }
+        selectedWindow.map(close)
+    }
 
     // Only this window, never a sibling. If no AX element resolves (cross-Space
     // Chromium, a windowless row), do nothing and keep the row.
@@ -446,6 +495,7 @@ final class SwitchModel: ObservableObject {
             Task.detached(priority: .utility) {
                 WindowMRU.purge(keeping: AXWindowCache.purgeDead(), since: started)
             }
+            TabImageCache.shared.purge(keepingOwners: TabImageCache.runningOwners())
             Task { await WindowSnapshotter.shared.purge(keeping: liveIDs) }
         }
     }
@@ -455,6 +505,7 @@ final class SwitchModel: ObservableObject {
     private var shiftStep: (from: WindowInfo.ID, to: WindowInfo.ID)?
 
     func shiftStepBack() {
+        guard !tabWidgetActive else { return advance(reverse: true) }
         let list = filteredWindows
         guard list.indices.contains(selected) else { return advance(reverse: true) }
         let from = list[selected].id
@@ -465,6 +516,7 @@ final class SwitchModel: ObservableObject {
     /// Only if nothing (hover, arrows) moved the selection since, or the chord would hit a neighbor.
     func undoShiftStep() {
         defer { shiftStep = nil }
+        guard !tabWidgetActive else { return }
         let list = filteredWindows
         guard let step = shiftStep, list.indices.contains(selected), list[selected].id == step.to,
               let from = list.firstIndex(where: { $0.id == step.from }) else { return }
@@ -473,6 +525,10 @@ final class SwitchModel: ObservableObject {
 
     /// Taps wrap around; a held key (clamp) stops at the first and last window like native ⌘Tab (#200).
     func advance(reverse: Bool, clamp: Bool = false) {
+        if tabWidgetActive {
+            advanceTabCard(reverse: reverse, clamp: clamp)
+            return
+        }
         if zone == .tabs {
             moveTab(reverse ? -1 : 1, wrap: !clamp)
             return
@@ -492,6 +548,10 @@ final class SwitchModel: ObservableObject {
     }
 
     func navigate(direction: HotkeyManager.Direction) {
+        if tabWidgetActive {
+            navigateTabCards(direction)
+            return
+        }
         if zone == .tabs {
             navigateTabs(direction)
             return
@@ -510,32 +570,37 @@ final class SwitchModel: ObservableObject {
         let n = list.count
         let prefs = SwitchPreferences.shared
         let flat = prefs.listLayout || mode == .spaces || prefs.pickerStyle == .headless
-        if !flat, usesBento {
-            navigateBento(direction, count: n)
+        if !flat {
+            navigateGrid(direction, count: n)
             return
         }
-        let cols = flat ? 1 : PickerLayout.gridColumns(configured: prefs.gridColumns, count: windows.count)
         switch direction {
-        case .left:  selected = (selected - 1 + n) % n
-        case .right: selected = (selected + 1) % n
-        // A list wraps; a grid stays in the column and stops at the edge, like Finder's icon view.
-        case .up:    if cols == 1 { selected = (selected - 1 + n) % n } else if selected >= cols { selected -= cols }
-        case .down:  if cols == 1 { selected = (selected + 1) % n } else if selected + cols < n { selected += cols }
+        case .left, .up: selected = (selected - 1 + n) % n
+        case .right, .down: selected = (selected + 1) % n
         }
     }
 
     func pickIndex(_ index: Int) {
+        if tabWidgetActive {
+            pickTabCard(index)
+            return
+        }
         guard filteredWindows.indices.contains(index) else { return }
         selected = index
         commitAndDismiss?()
     }
 
     func selectIndex(_ index: Int) {
+        if tabWidgetActive {
+            tabCardSelected = min(max(index, 0), max(filteredTabCards.count - 1, 0))
+            return
+        }
         guard filteredWindows.indices.contains(index) else { return }
         selected = index
     }
 
     func closeSelectedApp() {
+        guard !tabWidgetActive else { return }
         if let target = selectedWindow { quit(target) }
     }
 
@@ -548,7 +613,7 @@ final class SwitchModel: ObservableObject {
 
 
     func hideSelected() {
-        guard mode != .spaces, let target = selectedWindow else { return }
+        guard !tabWidgetActive, mode != .spaces, let target = selectedWindow else { return }
         if let app = NSRunningApplication(processIdentifier: target.pid) {
             app.hide()
         }
@@ -558,12 +623,14 @@ final class SwitchModel: ObservableObject {
     func appendFilter(_ char: Character) {
         filterText.append(char)
         selected = 0
+        tabCardSelected = 0
     }
 
     func backspaceFilter() {
         guard !filterText.isEmpty else { return }
         filterText.removeLast()
         selected = 0
+        tabCardSelected = 0
     }
 
     private var selfFront: Bool {
@@ -599,6 +666,10 @@ final class SwitchModel: ObservableObject {
     }
 
     func commit(stickyQuickTap: Bool = false) {
+        if tabWidgetActive {
+            commitTabCard()
+            return
+        }
         if zone == .tabs {
             commitTab()
             return
@@ -631,6 +702,7 @@ final class SwitchModel: ObservableObject {
     }
 
     func moveZone(down: Bool) {
+        guard !tabWidgetActive else { return }
         if down {
             guard zone == .windows, showsLauncher else { return }
             zone = .launcher
@@ -658,6 +730,7 @@ final class SwitchModel: ObservableObject {
             guard let self, self.armGeneration == gen, self.visible else { return }
             self.browserTabs = tabs
             self.refreshLevelTabs()
+            self.browserTabsDidChange()
         }
     }
 
@@ -667,6 +740,7 @@ final class SwitchModel: ObservableObject {
         visible = false
         stopPreview()
         resetTabs()
+        resetTabWidget()
         filterText = ""
         refreshTimer?.invalidate()
         refreshTimer = nil
@@ -734,6 +808,7 @@ final class SwitchModel: ObservableObject {
             guard !collected.isEmpty, visible, !Task.isCancelled else { return }
             thumbnails.merge(collected) { _, new in new }
             collected.removeAll(keepingCapacity: true)
+            syncTabImages()
             lastFlush = Date()
         }
         await withTaskGroup(of: (CGWindowID, NSImage?).self) { group in

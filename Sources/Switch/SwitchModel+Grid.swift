@@ -14,19 +14,39 @@ extension SwitchModel {
         max(mainSize.width - PickerLayout.gridHorizontalPadding * 2, 1)
     }
 
-    func bentoLayout(for list: [WindowInfo], contentWidth: CGFloat, columns: Int) -> BentoLayout {
+    var gridStyle: PickerGridLayout.Style {
+        guard !usesBento else { return .bento }
+        let prefs = SwitchPreferences.shared
+        let base = prefs.capturesWindows ? prefs.thumbnailHeight : SwitchPreferences.compactThumbnailHeight
+        return .uniform(thumbHeight: CGFloat(base) * PickerLayout.tileScale(configured: prefs.gridColumns, count: windows.count))
+    }
+
+    var unfilteredSections: [PickerSection] {
+        guard !sectionKeys.isEmpty, mode != .spaces, !SwitchPreferences.shared.widgetMode else { return [] }
+        return PickerSections.runs(windows) { sectionKeys[$0.id] }
+    }
+
+    func gridLayout(for list: [WindowInfo], contentWidth: CGFloat, columns: Int, sections: [PickerSection]? = nil) -> PickerGridLayout {
+        let sections = sections ?? self.sections
         let baseHeight = CGFloat(SwitchPreferences.shared.thumbnailHeight)
+        let style = gridStyle
         var hasher = Hasher()
         hasher.combine(contentWidth)
         hasher.combine(columns)
         hasher.combine(baseHeight)
+        hasher.combine(style)
+        for section in sections {
+            hasher.combine(section.key.id)
+            hasher.combine(section.range.lowerBound)
+            hasher.combine(section.range.upperBound)
+        }
         for window in list {
             hasher.combine(window.id)
             hasher.combine(window.bounds.width)
             hasher.combine(window.bounds.height)
         }
         let key = hasher.finalize()
-        if let cache = bentoCache, cache.key == key { return cache.layout }
+        if let cached = gridCache[key] { return cached }
         let screen = NSScreen.main?.frame.size ?? CGSize(width: 1728, height: 1117)
         let inputs = list.map { window in
             BentoInput(
@@ -47,13 +67,14 @@ extension SwitchModel {
             baseThumbHeight: baseHeight,
             chromeHeight: PickerLayout.tileExtraHeight
         )
-        let layout = BentoLayout.make(inputs: inputs, config: config)
-        bentoCache = (key, layout)
+        let layout = PickerGridLayout.make(inputs: inputs, sections: sections, config: config, style: style)
+        if gridCache.count > 6 { gridCache.removeAll() }
+        gridCache[key] = layout
         return layout
     }
 
-    func navigateBento(_ direction: HotkeyManager.Direction, count: Int) {
-        let layout = bentoLayout(for: filteredWindows, contentWidth: bentoContentWidth, columns: bentoColumns)
+    func navigateGrid(_ direction: HotkeyManager.Direction, count: Int) {
+        let layout = gridLayout(for: filteredWindows, contentWidth: bentoContentWidth, columns: bentoColumns)
         let target: BentoDirection
         switch direction {
         case .left: target = .left

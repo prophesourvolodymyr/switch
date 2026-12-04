@@ -180,6 +180,10 @@ struct SettingsView: View {
                           "Tap Shift in the picker to move between the tabs or websites of the selected app.",
                           $prefs.tabLevelEnabled)
                 SettingsDivider(inset: SettingsStyle.rowInset)
+                toggleRow("⌘⇧Tab opens tabs",
+                          "Hold ⌘ and press Shift-Tab to see every tab of the current app as big cards, grouped by workspace. Turn this off to make ⌘⇧Tab start from the oldest window instead.",
+                          $prefs.tabWidgetShortcut)
+                SettingsDivider(inset: SettingsStyle.rowInset)
                 toggleRow("Live preview",
                           "Hover a window or press Space to watch it in real time beside the picker. Esc closes it.",
                           $prefs.livePreviewEnabled)
@@ -244,6 +248,15 @@ struct SettingsView: View {
                         toggleRow("Include apps with no windows",
                                   "Show running Dock apps that don't currently have any windows. Picking one activates the app.",
                                   $prefs.includeWindowlessApps)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
+                        toggleRow("Group by workspace",
+                                  "Your most recent windows come first, then the rest are grouped under a small title for each workspace, with windows of the same app side by side.",
+                                  $prefs.groupByWorkspace)
+                            .inert(prefs.staticOrder)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
+                        intSliderRow("Recent windows", "How many of your most recently used windows sit at the top before the workspaces start. \(prefs.recentWindowCount)",
+                                     value: $prefs.recentWindowCount, in: 2...12)
+                            .inert(!prefs.groupByWorkspace || prefs.staticOrder)
                     }
                 }
 
@@ -695,6 +708,9 @@ struct SettingsView: View {
                                   "Turn off picker fade, selection movement, and other switcher animations.",
                                   $prefs.disableAnimations)
                         SettingsDivider(inset: SettingsStyle.rowInset)
+                        sliderRow("Scroll speed", "How fast the picker scrolls with a mouse wheel or trackpad. \(String(format: "%.1f", prefs.scrollSpeed))x",
+                                  value: $prefs.scrollSpeed, in: 1...4, step: 0.1)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Show thumbnails",
                                   "Capture window previews. Turn off to run without Screen Recording.",
                                   $prefs.showThumbnails)
@@ -716,6 +732,10 @@ struct SettingsView: View {
                         toggleRow("Show window title first",
                                   "Put the window title ahead of the app name in each tile and row.",
                                   $prefs.showTitleFirst)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
+                        toggleRow("Title pills",
+                                  "Card titles sit on a dark pill so they stay readable on glass, and a long title scrolls on the selected card.",
+                                  $prefs.titlePills)
                     }
                 }
 

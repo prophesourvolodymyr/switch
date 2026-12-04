@@ -6,7 +6,7 @@ extension SwitchModel {
     }
 
     var showsTabStrip: Bool {
-        zone == .tabs || !stripTabs.isEmpty
+        !tabWidgetActive && (zone == .tabs || !stripTabs.isEmpty)
     }
 
     var tabStripTitle: String {
@@ -24,6 +24,7 @@ extension SwitchModel {
     }
 
     func filterDidChange() {
+        refilterTabCards()
         refreshLevelTabs()
         scheduleTabIndex()
     }
@@ -39,6 +40,7 @@ extension SwitchModel {
     }
 
     func toggleTabLevel() {
+        guard !tabWidgetActive else { return }
         if zone == .tabs {
             zone = .windows
             return
@@ -115,7 +117,7 @@ extension SwitchModel {
         if let cancelAndDismiss { cancelAndDismiss() } else { cancel() }
     }
 
-    private func activate(_ tab: PickerTab) {
+    func activate(_ tab: PickerTab) {
         switch tab.source {
         case .browser(let browserTab):
             DispatchQueue.global(qos: .userInitiated).async { _ = BrowserTabs.activate(browserTab) }
@@ -173,7 +175,7 @@ extension SwitchModel {
         }
     }
 
-    nonisolated private static func fetchTabs(for window: WindowInfo) async -> [AppTab] {
+    nonisolated static func fetchTabs(for window: WindowInfo) async -> [AppTab] {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 continuation.resume(returning: AppTabs.tabs(

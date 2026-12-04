@@ -38,6 +38,29 @@ struct BentoLayout: Equatable {
         return spanned.holeRatio <= uniform.holeRatio + 0.12 ? spanned : uniform
     }
 
+    static func uniform(count: Int, config: BentoConfig, thumbHeight: CGFloat) -> BentoLayout {
+        guard count > 0, config.containerWidth > 0 else { return .empty }
+        let columns = max(1, config.columns)
+        let gap = config.spacing
+        let unit = (config.containerWidth - gap * CGFloat(columns - 1)) / CGFloat(columns)
+        let height = thumbHeight + config.chromeHeight
+        let frames = (0..<count).map { index in
+            CGRect(
+                x: CGFloat(index % columns) * (unit + gap),
+                y: CGFloat(index / columns) * (height + gap),
+                width: unit,
+                height: height
+            )
+        }
+        let rows = (count + columns - 1) / columns
+        return BentoLayout(
+            frames: frames,
+            thumbHeights: Array(repeating: thumbHeight, count: count),
+            spans: Array(repeating: 1, count: count),
+            contentSize: CGSize(width: config.containerWidth, height: CGFloat(rows) * height + CGFloat(rows - 1) * gap)
+        )
+    }
+
     var holeRatio: CGFloat {
         let area = contentSize.width * contentSize.height
         guard area > 0 else { return 0 }
@@ -114,6 +137,10 @@ struct BentoLayout: Equatable {
     }
 
     func neighbor(of index: Int, _ direction: BentoDirection) -> Int? {
+        Self.neighbor(in: frames, of: index, direction)
+    }
+
+    static func neighbor(in frames: [CGRect], of index: Int, _ direction: BentoDirection) -> Int? {
         guard frames.indices.contains(index) else { return nil }
         let origin = frames[index]
         var best: (index: Int, cost: CGFloat)?
@@ -153,6 +180,8 @@ enum BentoImportance {
     private static let work: Set<String> = [
         "com.apple.Safari", "com.google.Chrome", "com.google.Chrome.canary", "company.thebrowser.Browser",
         "org.mozilla.firefox", "com.brave.Browser", "com.microsoft.edgemac", "com.vivaldi.Vivaldi",
+        "company.thebrowser.dia", "ai.perplexity.comet", "app.zen-browser.zen", "com.kagi.kagimacOS",
+        "com.operasoftware.Opera", "com.duckduckgo.macos.browser", "org.chromium.Chromium",
         "com.apple.dt.Xcode", "com.microsoft.VSCode", "com.todesktop.230313mzl4w4u92", "dev.zed.Zed",
         "com.sublimetext.4", "com.panic.Nova", "com.apple.Terminal", "com.googlecode.iterm2",
         "com.mitchellh.ghostty", "dev.warp.Warp-Stable", "net.kovidgoyal.kitty", "com.github.wez.wezterm",
@@ -188,7 +217,7 @@ enum BentoImportance {
         let screenArea = max(screenSize.width * screenSize.height, 1)
         let ratio = (windowSize.width * windowSize.height) / screenArea
         let t = min(max((ratio - 0.06) / 0.44, 0), 1)
-        let sizeFactor = 0.7 + 0.45 * t * t * (3 - 2 * t)
+        let sizeFactor = 0.7 + 0.75 * t * t * (3 - 2 * t)
         return min(max(importance(bundleID: bundleID, appName: appName) * sizeFactor, 0.5), 1.7)
     }
 }

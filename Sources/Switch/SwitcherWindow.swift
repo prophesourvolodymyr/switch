@@ -11,6 +11,8 @@ final class SwitcherWindow: NSPanel, NSWindowDelegate {
     private var applyingFrame = false
     private var pointerInside = false
     private var saveWork: DispatchWorkItem?
+    private var shrinkWork: DispatchWorkItem?
+    private var scrollMonitor: Any?
 
     static var widgetScreen: NSScreen?
 
@@ -44,18 +46,24 @@ final class SwitcherWindow: NSPanel, NSWindowDelegate {
         ))
 
         // The count changes under an open picker: the fresh sweep lands, ⌘W closes a row (#134).
-        // The header comes and goes with the filter in a header-less list. Settings can change under a sticky picker.
-        resizeSink = model.$windows.map(\.count).removeDuplicates().map { _ in }
+        // The search bar and tab strip come and go below the base. Settings can change under a sticky picker.
+        resizeSink = model.$windows.map { _ in }
             .merge(with: model.$filterText.map(\.isEmpty).removeDuplicates().map { _ in },
                    model.$zone.removeDuplicates().map { _ in },
                    model.$levelTabs.map(\.isEmpty).removeDuplicates().map { _ in },
                    model.$browserTabs.map(\.isEmpty).removeDuplicates().map { _ in },
+                   model.$tabWidgetActive.removeDuplicates().map { _ in },
+                   model.$tabCards.map(\.count).removeDuplicates().map { _ in },
                    SwitchPreferences.shared.objectWillChange.map { _ in })
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in
                 guard let self, self.isVisible else { return }
                 self.layout(on: self.screen)
             }
+        scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            MainActor.assumeIsolated { self?.boostScroll(event) }
+            return event
+        }
         focusSink = model.$visible
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
@@ -96,32 +104,41 @@ final class SwitcherWindow: NSPanel, NSWindowDelegate {
         model.showsLauncher ? PickerLayout.launcherGap + PickerLayout.launcherHeight : 0
     }
 
-    private var tabsReserve: CGFloat {
-        model.showsTabStrip && !widgetOn ? PickerLayout.tabStripHeight : 0
+    private var accessoriesReserve: CGFloat {
+        guard !widgetOn else { return launcherReserve }
+        var total = launcherReserve
+        if model.showsSearchBar { total += PickerLayout.launcherGap + PickerLayout.searchBarHeight }
+        if model.showsTabStrip { total += PickerLayout.launcherGap + PickerLayout.tabStripHeight }
+        return total
     }
 
     private var previewBaseOrigin: NSPoint?
     private var previewAspect: CGFloat = 1.6
 
     private func panelSizes(on screen: NSScreen?) -> (main: NSSize, total: NSSize) {
-        let launcher = launcherReserve
-        let tabs = tabsReserve
-        let bento: ((CGFloat, Int, CGFloat) -> CGFloat)? = model.usesBento
-            ? { [model] width, columns, limit in
-                model.bentoLayout(for: model.windows, contentWidth: width, columns: columns).fittedHeight(limit: limit)
+        let accessories = accessoriesReserve
+        let model = model
+        let main: NSSize
+        if model.tabWidgetActive {
+            main = SwitcherPanelSize.tabWidget(cardCount: model.filteredTabCards.count, screen: screen, reserve: accessories) { width, columns, limit in
+                model.tabGridLayout(contentWidth: width, columns: columns).fittedHeight(limit: limit)
             }
-            : nil
-        let grid = SwitcherPanelSize.current(
-            mode: model.mode,
-            itemCount: model.windows.count,
-            showHeader: model.showsHeader,
-            screen: screen,
-            reserve: launcher + tabs,
-            bentoHeight: bento
-        )
-        let main = NSSize(width: grid.width, height: grid.height + tabs)
+        } else {
+            let sections = model.unfilteredSections
+            main = SwitcherPanelSize.current(
+                mode: model.mode,
+                itemCount: model.windows.count,
+                showHeader: model.showsHeader,
+                screen: screen,
+                reserve: accessories,
+                sections: sections,
+                uniform: !model.usesBento
+            ) { width, columns, limit in
+                model.gridLayout(for: model.windows, contentWidth: width, columns: columns, sections: sections).fittedHeight(limit: limit)
+            }
+        }
         let stripWidth = model.showsLauncher ? LauncherStrip.contentWidth(count: model.launcherApps.count) : 0
-        return (main, NSSize(width: max(main.width, stripWidth), height: main.height + launcher))
+        return (main, NSSize(width: max(main.width, stripWidth), height: main.height + accessories))
     }
 
     /// Sized to the unfiltered count, so typing doesn't resize the panel on every key.
@@ -133,20 +150,62 @@ final class SwitcherWindow: NSPanel, NSWindowDelegate {
         let sizes = panelSizes(on: screen)
         model.mainSize = sizes.main
         model.panelSize = sizes.total
-        setContentSize(sizes.total)
+        shrinkWork?.cancel()
+        shrinkWork = nil
         if model.previewing, let host = screen ?? self.screen {
+            setContentSize(sizes.total)
             let split = previewSplit(on: host)
             previewBaseOrigin = split.baseFrame.origin
             LivePreviewController.shared.update(region: split.previewRegion)
         }
         if let origin = previewBaseOrigin {
+            setContentSize(sizes.total)
             setFrameOrigin(origin)
-        } else if let screen {
-            let visible = screen.visibleFrame
-            setFrameOrigin(NSPoint(
-                x: visible.midX - frame.width / 2,
-                y: visible.midY - frame.height / 2
-            ))
+            return
+        }
+        guard let screen else {
+            setContentSize(sizes.total)
+            return
+        }
+        let visible = screen.visibleFrame
+        guard isVisible else {
+            setContentSize(sizes.total)
+            setFrameOrigin(NSPoint(x: visible.midX - frame.width / 2, y: visible.midY - frame.height / 2))
+            return
+        }
+        resizeKeepingTop(to: sizes.total, within: visible)
+    }
+
+    private func resizeKeepingTop(to size: NSSize, within visible: NSRect) {
+        let current = frame
+        let growing = size.height >= current.height - 0.5
+        let height = growing ? size.height : current.height
+        var origin = NSPoint(x: current.midX - size.width / 2, y: current.maxY - height)
+        origin.y = max(origin.y, visible.minY + 8)
+        setFrame(NSRect(origin: origin, size: NSSize(width: size.width, height: height)), display: true)
+        invalidateShadow()
+        guard !growing else { return }
+        let settle = { [weak self] in
+            guard let self, self.isVisible, !self.widgetOn else { return }
+            let top = self.frame.maxY
+            self.setFrame(NSRect(x: self.frame.midX - size.width / 2, y: top - size.height, width: size.width, height: size.height), display: true)
+            self.invalidateShadow()
+        }
+        guard !reducesMotion else { return settle() }
+        let work = DispatchWorkItem(block: settle)
+        shrinkWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.34, execute: work)
+    }
+
+    private func boostScroll(_ event: NSEvent) {
+        guard event.window === self, model.visible, let content = contentView else { return }
+        let factor = CGFloat(SwitchPreferences.shared.scrollSpeed)
+        guard factor > 1.01 else { return }
+        let point = content.convert(event.locationInWindow, from: nil)
+        guard let scroll = ScrollBoost.verticalScrollView(in: content, at: point) else { return }
+        let before = scroll.contentView.bounds.origin.y
+        RunLoop.main.perform(inModes: [.common]) {
+            MainActor.assumeIsolated { ScrollBoost.amplify(scroll, from: before, factor: factor) }
         }
     }
 
@@ -204,6 +263,18 @@ final class SwitcherWindow: NSPanel, NSWindowDelegate {
         return thumbnails
     }
 
+    func prepare() {
+        guard !widgetOn else { return }
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        if !model.previewing { previewBaseOrigin = nil }
+        fadeGeneration &+= 1
+        layout(on: Self.pickerScreen())
+        guard !isVisible else { return }
+        alphaValue = 0.01
+        ignoresMouseEvents = true
+        orderFrontRegardless()
+    }
+
     func present() {
         // Re-asserted every present so the panel migrates across Spaces.
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
@@ -217,12 +288,12 @@ final class SwitcherWindow: NSPanel, NSWindowDelegate {
             return
         }
         layout(on: Self.pickerScreen())
-        if !isVisible { alphaValue = reducesMotion ? 1 : 0 }
+        if !isVisible { alphaValue = reducesMotion ? 1 : 0.01 }
         orderFrontRegardless()
         makeKey()
         guard !reducesMotion else { alphaValue = 1; return }
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.09
+            context.duration = 0.06
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             animator().alphaValue = 1
         }
@@ -433,7 +504,16 @@ private enum SwitcherPanelSize {
     private static let maxScreenFraction: CGFloat = 0.92
     private static var prefs: SwitchPreferences { .shared }
 
-    static func current(mode: HotkeyManager.Mode, itemCount: Int, showHeader: Bool, screen: NSScreen?, reserve: CGFloat, bentoHeight: ((CGFloat, Int, CGFloat) -> CGFloat)? = nil) -> NSSize {
+    static func current(
+        mode: HotkeyManager.Mode,
+        itemCount: Int,
+        showHeader: Bool,
+        screen: NSScreen?,
+        reserve: CGFloat,
+        sections: [PickerSection],
+        uniform: Bool,
+        gridHeight: (CGFloat, Int, CGFloat) -> CGFloat
+    ) -> NSSize {
         let widthScale = CGFloat(SwitchPreferences.clampedPanelWidthScale(prefs.panelWidthScale))
         let count = max(itemCount, 1)
         // Every mode sizes to the window count; a fixed panel leaves rows of empty backdrop (#134).
@@ -442,8 +522,34 @@ private enum SwitcherPanelSize {
             return fit(NSSize(width: PickerLayout.headlessWidth, height: PickerLayout.headlessHeight + header), on: screen, reserve: reserve)
         }
         let size = (mode == .spaces || prefs.listLayout)
-            ? listSize(count: count, header: header, showHeader: showHeader, widthScale: widthScale, screen: screen, reserve: reserve)
-            : gridSize(count: count, header: header, widthScale: widthScale, screen: screen, reserve: reserve, bentoHeight: bentoHeight)
+            ? listSize(count: count, sections: sections, header: header, showHeader: showHeader, widthScale: widthScale, screen: screen, reserve: reserve)
+            : gridSize(
+                count: count,
+                header: header,
+                widthScale: widthScale,
+                screen: screen,
+                reserve: reserve,
+                configuredColumns: max(prefs.gridColumns, 1),
+                baseThumb: CGFloat(prefs.capturesWindows ? prefs.thumbnailHeight : SwitchPreferences.compactThumbnailHeight),
+                uniform: uniform,
+                gridHeight: gridHeight
+            )
+        return fit(size, on: screen, reserve: reserve)
+    }
+
+    static func tabWidget(cardCount: Int, screen: NSScreen?, reserve: CGFloat, gridHeight: (CGFloat, Int, CGFloat) -> CGFloat) -> NSSize {
+        let widthScale = CGFloat(SwitchPreferences.clampedPanelWidthScale(prefs.panelWidthScale))
+        let size = gridSize(
+            count: max(cardCount, 1),
+            header: 0,
+            widthScale: widthScale,
+            screen: screen,
+            reserve: reserve,
+            configuredColumns: SwitchModel.tabWidgetConfiguredColumns,
+            baseThumb: CGFloat(max(prefs.thumbnailHeight, 150)),
+            uniform: false,
+            gridHeight: gridHeight
+        )
         return fit(size, on: screen, reserve: reserve)
     }
 
@@ -457,60 +563,55 @@ private enum SwitcherPanelSize {
     }
 
     // Whole rows only: a screen-capped height leaves a clipped row at the bottom (#132).
-    // minHeight only pads when every row is visible; padding a capped panel shows part of the next row.
-    private static func wholeRowsHeight(rows: Int, maxRows: Int, rowHeight: CGFloat, gap: CGFloat, chrome: CGFloat, minHeight: CGFloat, screen: NSScreen?, reserve: CGFloat) -> CGFloat {
-        let fitting = screen.map { Int(($0.visibleFrame.height * maxScreenFraction - reserve - chrome + gap) / (rowHeight + gap)) } ?? maxRows
-        let visible = max(1, min(rows, maxRows, fitting))
-        let height = chrome + CGFloat(visible) * rowHeight + CGFloat(visible - 1) * gap
-        return visible < rows ? height : max(minHeight, height)
-    }
-
-    private static func listSize(count: Int, header: CGFloat, showHeader: Bool, widthScale: CGFloat, screen: NSScreen?, reserve: CGFloat) -> NSSize {
-        let height = wholeRowsHeight(
-            rows: count,
-            maxRows: prefs.maxListRows,
-            rowHeight: PickerLayout.listRowHeight(preview: prefs.capturesWindows && prefs.verticalShowPreview, icon: prefs.appIconSize),
-            gap: PickerLayout.listRowSpacing,
-            chrome: header + PickerLayout.listTopPadding(showHeader: showHeader) + PickerLayout.listBottomPadding,
-            minHeight: 260,
-            screen: screen,
-            reserve: reserve
+    // Padding to the minimum only happens when every row is visible; padding a capped panel shows part of the next row.
+    private static func listSize(count: Int, sections: [PickerSection], header: CGFloat, showHeader: Bool, widthScale: CGFloat, screen: NSScreen?, reserve: CGFloat) -> NSSize {
+        let rowHeight = PickerLayout.listRowHeight(preview: prefs.capturesWindows && prefs.verticalShowPreview, icon: prefs.appIconSize)
+        let chrome = header + PickerLayout.listTopPadding(showHeader: showHeader) + PickerLayout.listBottomPadding
+        let limit = screen.map { $0.visibleFrame.height * maxScreenFraction - reserve - chrome } ?? .greatestFiniteMagnitude
+        let content = PickerListMetrics.fittedHeight(
+            rowCount: count, sections: sections, rowHeight: rowHeight,
+            rowGap: PickerLayout.listRowSpacing, maxRows: prefs.maxListRows, limit: limit
         )
+        let full = PickerListMetrics.fittedHeight(
+            rowCount: count, sections: sections, rowHeight: rowHeight,
+            rowGap: PickerLayout.listRowSpacing, maxRows: count, limit: .greatestFiniteMagnitude
+        )
+        let height = chrome + content
         // Floor: narrow rows keep room for text.
-        return NSSize(width: max(SwitchPreferences.minListPanelWidth, SwitchPreferences.defaultListPanelWidth * widthScale), height: height)
+        return NSSize(
+            width: max(SwitchPreferences.minListPanelWidth, SwitchPreferences.defaultListPanelWidth * widthScale),
+            height: content >= full - 0.5 ? max(260, height) : height
+        )
     }
 
-    private static func gridSize(count: Int, header: CGFloat, widthScale: CGFloat, screen: NSScreen?, reserve: CGFloat, bentoHeight: ((CGFloat, Int, CGFloat) -> CGFloat)?) -> NSSize {
-        let tileThumb = prefs.capturesWindows ? prefs.thumbnailHeight : SwitchPreferences.compactThumbnailHeight
-        let configuredColumns = max(prefs.gridColumns, 1)
+    private static func gridSize(
+        count: Int,
+        header: CGFloat,
+        widthScale: CGFloat,
+        screen: NSScreen?,
+        reserve: CGFloat,
+        configuredColumns: Int,
+        baseThumb: CGFloat,
+        uniform: Bool,
+        gridHeight: (CGFloat, Int, CGFloat) -> CGFloat
+    ) -> NSSize {
         let columns = PickerLayout.gridColumns(configured: configuredColumns, count: count)
         let baseWidth: CGFloat = CGFloat(SwitchPreferences.defaultGridPanelWidth) * widthScale
         let horizontalPadding = PickerLayout.gridHorizontalPadding * 2
         let usable = baseWidth - horizontalPadding - CGFloat(configuredColumns - 1) * PickerLayout.gridSpacing
         let scale = PickerLayout.tileScale(configured: configuredColumns, count: count)
         let columnWidth = usable / CGFloat(configuredColumns) * scale
-        let width = horizontalPadding + CGFloat(columns) * columnWidth + CGFloat(columns - 1) * PickerLayout.gridSpacing
+        let width = max(560, horizontalPadding + CGFloat(columns) * columnWidth + CGFloat(columns - 1) * PickerLayout.gridSpacing)
 
-        if let bentoHeight {
-            let chrome = header + PickerLayout.gridTopPadding + PickerLayout.gridBottomPadding
-            let screenCeiling = screen.map { $0.visibleFrame.height * maxScreenFraction - reserve } ?? .greatestFiniteMagnitude
-            let rows = CGFloat(max(prefs.maxGridRows, 1))
-            let rowsCeiling = (chrome + rows * (CGFloat(tileThumb) * scale + PickerLayout.tileExtraHeight) + (rows - 1) * PickerLayout.gridSpacing) * 1.25
-            let limit = min(screenCeiling, max(rowsCeiling, 480)) - chrome
-            let content = bentoHeight(max(560, width) - horizontalPadding, columns, limit)
-            return NSSize(width: max(560, width), height: max(320, chrome + content))
-        }
-        let height = wholeRowsHeight(
-            rows: Int(ceil(Double(count) / Double(columns))),
-            maxRows: prefs.maxGridRows,
-            rowHeight: CGFloat(tileThumb) * scale + PickerLayout.tileExtraHeight,
-            gap: PickerLayout.gridSpacing,
-            chrome: header + PickerLayout.gridTopPadding + PickerLayout.gridBottomPadding,
-            minHeight: 320,
-            screen: screen,
-            reserve: reserve
-        )
-        return NSSize(width: max(560, width), height: height)
+        let chrome = header + PickerLayout.gridTopPadding + PickerLayout.gridBottomPadding
+        let screenCeiling = screen.map { $0.visibleFrame.height * maxScreenFraction - reserve } ?? .greatestFiniteMagnitude
+        let rows = CGFloat(max(prefs.maxGridRows, 1))
+        let rowsHeight = rows * (baseThumb * scale + PickerLayout.tileExtraHeight) + (rows - 1) * PickerLayout.gridSpacing
+        let limit = uniform
+            ? min(screenCeiling - chrome, rowsHeight)
+            : min(screenCeiling, max((chrome + rowsHeight) * 1.25, 480)) - chrome
+        let content = gridHeight(width - horizontalPadding, columns, max(limit, 1))
+        return NSSize(width: width, height: max(320, chrome + content))
     }
 
     private static func fit(_ size: NSSize, on screen: NSScreen?, reserve: CGFloat) -> NSSize {

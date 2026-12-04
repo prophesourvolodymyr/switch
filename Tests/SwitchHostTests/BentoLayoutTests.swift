@@ -80,6 +80,20 @@ final class BentoLayoutTests: XCTestCase {
         XCTAssertLessThan(popup, 1)
     }
 
+    func testABigWindowOfAnAppOutsideTheWorkListStillGetsAWideCard() {
+        let screen = CGSize(width: 1800, height: 1169)
+        let big = CGSize(width: 1789, height: 1121)
+        let dia = BentoImportance.weight(bundleID: "company.thebrowser.dia", appName: "Dia", windowSize: big, screenSize: screen)
+        let unlisted = BentoImportance.weight(bundleID: "com.example.unlisted", appName: "Unlisted", windowSize: big, screenSize: screen)
+        let unlistedSmall = BentoImportance.weight(bundleID: "com.example.unlisted", appName: "Unlisted", windowSize: CGSize(width: 600, height: 400), screenSize: screen)
+
+        XCTAssertGreaterThanOrEqual(dia, 1.3)
+        XCTAssertGreaterThanOrEqual(unlisted, 1.3)
+        XCTAssertLessThan(unlistedSmall, 1.3)
+        let layout = BentoLayout.make(inputs: [BentoInput(windowSize: big, weight: unlisted), input(900, 600), input(900, 600)], config: config)
+        XCTAssertEqual(layout.spans.first, 2)
+    }
+
     func testEmptyInputProducesAnEmptyLayout() {
         XCTAssertEqual(BentoLayout.make(inputs: [], config: config), .empty)
     }

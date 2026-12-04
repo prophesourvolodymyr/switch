@@ -7,6 +7,9 @@ struct AppTab: Identifiable, Hashable {
     let title: String
     let detail: String?
     let isSelected: Bool
+    var key: String?
+
+    var stableKey: String { key ?? id }
 }
 
 enum AppTabs {
@@ -194,7 +197,13 @@ enum AppTabs {
             guard AppTabs.automationGranted(bundleID: app.bundleID) else { return [] }
             let source = wrap(app, windowID: windowID, windowTitle: windowTitle, body: listBody(app))
             guard let data = AppTabs.run("/usr/bin/osascript", ["-e", source]) else { return [] }
-            return parse(String(decoding: data, as: UTF8.self))
+            let tabs = parse(String(decoding: data, as: UTF8.self))
+            guard app == .terminal else { return tabs }
+            return tabs.map { tab in
+                var keyed = tab
+                keyed.key = tab.detail.map { "tty:\($0)" }
+                return keyed
+            }
         }
 
         static func select(_ app: ScriptApp, tab: AppTab, windowID: CGWindowID, windowTitle: String) -> Bool {
@@ -385,7 +394,7 @@ enum AppTabs {
             guard let window = window(pid: pid, windowID: windowID) else { return [] }
             return tabButtons(in: window).enumerated().map { index, button in
                 let name = label(of: button, index: index)
-                return AppTab(id: "\(index)|\(name)", title: name, detail: nil, isSelected: isSelected(button))
+                return AppTab(id: "\(index)|\(name)", title: name, detail: nil, isSelected: isSelected(button), key: "ax:\(CFHash(button))")
             }
         }
 

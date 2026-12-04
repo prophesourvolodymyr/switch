@@ -57,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         hotkey.onArm = { [weak self] style in
             model.arm(style)
+            window.prepare()
             self?.schedulePresent(window: window)
         }
         hotkey.onAdvance = { reverse, clamp in
