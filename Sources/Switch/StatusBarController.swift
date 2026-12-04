@@ -3,6 +3,9 @@ import AppKit
 @MainActor
 final class StatusBarController {
     private var item: NSStatusItem
+    /// Why hotkeys aren't working, if they aren't (#198). Kept here so a recreated item shows it too.
+    private var warning: String?
+
     private let showSwitcher: () -> Void
     private let showSettings: () -> Void
 
@@ -16,9 +19,11 @@ final class StatusBarController {
 
     private func configure(_ item: NSStatusItem) {
         if let button = item.button {
-            let img = NSImage(systemSymbolName: "square.on.square", accessibilityDescription: "SwitchinTosh")
+            let img = NSImage(systemSymbolName: warning == nil ? "square.on.square" : "exclamationmark.triangle",
+                              accessibilityDescription: "SwitchinTosh")
             img?.isTemplate = true
             button.image = img
+            button.toolTip = warning
         }
 
         let menu = NSMenu()
@@ -26,6 +31,11 @@ final class StatusBarController {
         let header = NSMenuItem(title: "SwitchinTosh", action: nil, keyEquivalent: "")
         header.isEnabled = false
         menu.addItem(header)
+        if let warning {
+            let note = NSMenuItem(title: warning, action: nil, keyEquivalent: "")
+            note.isEnabled = false
+            menu.addItem(note)
+        }
 
         menu.addItem(.separator())
 
@@ -50,6 +60,7 @@ final class StatusBarController {
         item.menu = menu
     }
 
+    // Showing recreates the item: macOS won't reliably bring back an icon the user dragged off via isVisible alone.
     func setHidden(_ hidden: Bool) {
         if hidden {
             item.isVisible = false
@@ -61,16 +72,15 @@ final class StatusBarController {
         }
     }
 
-    @objc private func openSwitcher() {
-        MainActor.assumeIsolated { showSwitcher() }
+    func setWarning(_ text: String?) {
+        guard text != warning else { return }
+        warning = text
+        configure(item)
     }
 
-    @objc private func openSettings() {
-        MainActor.assumeIsolated { showSettings() }
-    }
+    @objc private func openSwitcher() { showSwitcher() }
 
-    @objc private func openAbout() {
-        MainActor.assumeIsolated { AboutWindow.shared.show() }
-    }
+    @objc private func openSettings() { showSettings() }
+
+    @objc private func openAbout() { AboutWindow.shared.show() }
 }
-

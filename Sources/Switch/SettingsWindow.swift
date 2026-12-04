@@ -1,49 +1,57 @@
 import AppKit
 import SwiftUI
 
-/// Settings window host. The host app remains a regular macOS app so it stays visible in ⌘Tab.
+/// Back to menu-bar-only once no titled window (Settings, About, onboarding, Sparkle) is left on screen.
+/// The picker panel is borderless, so it never counts. A quick reopen is still visible by the time this runs.
+func demoteIfNoWindows() {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+        MainActor.assumeIsolated {
+            if !NSApp.windows.contains(where: { $0.isVisible && $0.styleMask.contains(.titled) }) {
+                NSApp.setActivationPolicy(.accessory)
+            }
+        }
+    }
+}
+
+/// Settings window host. Close demotes in case Sparkle promoted to .regular.
 @MainActor
 final class SettingsWindow {
     static let shared = SettingsWindow()
 
     private var window: NSWindow?
 
-    var isVisible: Bool { window?.isVisible == true }
-
     private init() {}
 
+    var isVisible: Bool { window?.isVisible == true }
+
     func show(hostService: ControlHostService? = nil) {
-
-        if let existing = window {
-            NSApp.activate()
-            existing.makeKeyAndOrderFront(nil)
-            existing.orderFrontRegardless()
-            return
+        // Stays .accessory: an inactive .regular app's activate() calls are ignored, breaking switching.
+        if window == nil {
+            let host = NSHostingController(rootView: SettingsView(hostService: hostService ?? AppDelegate.shared?.currentControlHostService))
+            host.sizingOptions = .minSize // resizable, SwiftUI only sets the floor (#209)
+            let win = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 500, height: 460),
+                styleMask: [.titled, .closable, .resizable],
+                backing: .buffered,
+                defer: false
+            )
+            win.title = "SwitchinTosh Settings"
+            win.contentViewController = host
+            win.setContentSize(NSSize(width: 500, height: 460))
+            win.center()
+            win.setFrameAutosaveName("SwitchSettings")
+            win.isReleasedWhenClosed = false
+            win.delegate = SettingsWindowDelegate.shared
+            window = win
         }
-
-        let effectiveHostService = hostService ?? (NSApp.delegate as? AppDelegate)?.currentControlHostService
-        let host = NSHostingController(rootView: SettingsView(hostService: effectiveHostService))
-        let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 980, height: 680),
-            styleMask: [.titled, .closable],
-            backing: .buffered,
-            defer: false
-        )
-        win.title = "SwitchinTosh Settings"
-        win.contentMinSize = NSSize(width: 900, height: 600)
-        win.contentViewController = host
-        win.center()
-        win.isReleasedWhenClosed = false
-        win.delegate = SettingsWindowDelegate.shared
-
-        window = win
         NSApp.activate()
-        win.makeKeyAndOrderFront(nil)
-        win.orderFrontRegardless()
+        window?.makeKeyAndOrderFront(nil)
+        window?.orderFrontRegardless()
     }
 
     func handleClose() {
         window = nil
+        demoteIfNoWindows()
     }
 }
 

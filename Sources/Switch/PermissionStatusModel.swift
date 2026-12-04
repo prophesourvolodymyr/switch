@@ -13,6 +13,11 @@ final class PermissionStatusModel: ObservableObject {
     var requiresScreenCapture: Bool { SwitchPreferences.shared.showThumbnails }
     var allGranted: Bool { accessibility && (!requiresScreenCapture || screenCapture) }
 
+    /// Live check of the same rule, for callers outside the onboarding UI.
+    nonisolated static var requiredGranted: Bool {
+        AXIsProcessTrusted() && (!SwitchPreferences.storedShowThumbnails || CGPreflightScreenCaptureAccess())
+    }
+
     func startPolling() {
         refresh()
         timer?.invalidate()
@@ -27,20 +32,8 @@ final class PermissionStatusModel: ObservableObject {
     }
 
     func refresh() {
-        let nextAccessibility = AXIsProcessTrusted()
-        if accessibility != nextAccessibility {
-            accessibility = nextAccessibility
-        }
-
-        let nextScreenCapture: Bool
-        if #available(macOS 11.0, *) {
-            nextScreenCapture = CGPreflightScreenCaptureAccess()
-        } else {
-            nextScreenCapture = true
-        }
-        if screenCapture != nextScreenCapture {
-            screenCapture = nextScreenCapture
-        }
+        accessibility = AXIsProcessTrusted()
+        screenCapture = CGPreflightScreenCaptureAccess()
     }
 
     func openAccessibility() {
@@ -50,9 +43,7 @@ final class PermissionStatusModel: ObservableObject {
     }
 
     func openScreenCapture() {
-        if #available(macOS 11.0, *) {
-            _ = CGRequestScreenCaptureAccess()
-        }
+        _ = CGRequestScreenCaptureAccess()
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
     }
 }

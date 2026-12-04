@@ -1,5 +1,7 @@
 import AppKit
+import Carbon.HIToolbox
 import Combine
+import IOKit
 import SwiftUI
 #if canImport(Sparkle)
 import Sparkle
@@ -10,6 +12,14 @@ extension Notification.Name {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    // Under the SwiftUI lifecycle NSApp.delegate is SwiftUI's own wrapper, so casting it to AppDelegate finds nothing (#127).
+    private(set) static weak var shared: AppDelegate?
+
+    override init() {
+        super.init()
+        AppDelegate.shared = self
+    }
+
     #if canImport(Sparkle)
     private lazy var updaterController = SPUStandardUpdaterController(
         startingUpdater: true,
@@ -22,14 +32,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotkey: HotkeyManager?
     private var window: SwitcherWindow?
     private var statusBar: StatusBarController?
+    private var onboardingModel: PermissionStatusModel?
+    private var onboardingWindow: NSWindow?
     private var focusTracker: FocusTracker?
     private var hostService: ControlHostService?
     var currentControlHostService: ControlHostService? { hostService }
-    private var hotkeyStarted = false
-    private var focusTrackerStarted = false
-    #if DEBUG
-    private let debugHarness = DebugFocusHarness()
-    #endif
+    private var servicesStarted = false
     private var permsTimer: Timer?
     private var armedWatchdog: Timer?
     private var clickAwayMonitor: Any?
@@ -37,104 +45,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var cancellables: Set<AnyCancellable> = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.regular)
+        NSApp.setActivationPolicy(.accessory)
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.5)
-        #if DEBUG
-        debugHarness.start()
-        #endif
 
         let model = SwitchModel()
         let window = SwitcherWindow(model: model)
         let hotkey = HotkeyManager()
 
-        hotkey.onArm = { [weak self] mode in
-            model.arm(mode)
+        // Most tap callbacks force a pending picker onto screen before acting.
+        let present: () -> Void = { [weak self] in self?.presentNowIfPending(window: window) }
+
+        hotkey.onArm = { [weak self] style in
+            model.arm(style)
             self?.schedulePresent(window: window)
         }
-        hotkey.onAdvance = { [weak self] reverse in
-            self?.presentNowIfPending(window: window)
-            model.advance(reverse: reverse)
+        hotkey.onAdvance = { reverse, clamp in
+            present()
+            model.advance(reverse: reverse, clamp: clamp)
         }
-        // Tap-originated commits already cleared armed on the tap thread; clearing again here races a fresh arm.
-        hotkey.onCommit = { [weak self, weak model, weak window] in
-            self?.cancelPendingPresent()
-            model?.commit()
-            window?.dismiss()
+        hotkey.onShiftStep = { undo in
+            if undo {
+                model.undoShiftStep()
+            } else {
+                present()
+                model.shiftStepBack()
+            }
         }
-        model.commitAndDismiss = { [weak self, weak model, weak window] in
-            self?.cancelPendingPresent()
-            self?.hotkey?.clearArmed()
-            model?.commit()
-            window?.dismiss()
-        }
-        hotkey.onCancel = { [weak self, weak model, weak window] in
-            self?.cancelPendingPresent()
-            model?.cancel()
-            window?.dismiss()
-        }
-        let cancelAndDismiss: () -> Void = { [weak self, weak model, weak window] in
-            self?.cancelPendingPresent()
-            self?.hotkey?.clearArmed()
-            model?.cancel()
-            window?.dismiss()
-        }
+        hotkey.onCommit = { [weak self] quick in self?.finish(commit: true, stickyQuickTap: quick) }
+        model.commitAndDismiss = { [weak self] in self?.finish(commit: true) }
+        let cancelAndDismiss: () -> Void = { [weak self] in self?.finish(commit: false) }
+        hotkey.onCancel = cancelAndDismiss
         model.cancelAndDismiss = cancelAndDismiss
-        hotkey.onCloseSelected = { [weak self] in
-            self?.presentNowIfPending(window: window)
-            model.closeSelected()
-        }
-        hotkey.onCloseSelectedApp = { [weak self] in
-            self?.presentNowIfPending(window: window)
-            model.closeSelectedApp()
-        }
-        hotkey.onHideSelected = { [weak self] in
-            self?.presentNowIfPending(window: window)
-            model.hideSelected()
-        }
-        hotkey.onNavigate = { [weak self] direction in
-            self?.presentNowIfPending(window: window)
-            model.navigate(direction: direction)
-        }
-        hotkey.onPickIndex = { [weak self] index in
-            self?.presentNowIfPending(window: window)
-            model.pickIndex(index)
-        }
-        hotkey.onPickSelectOnly = { [weak self] index in
-            self?.presentNowIfPending(window: window)
-            model.selectIndex(index)
-        }
-        hotkey.onFilterAppend = { [weak self] c in
-            self?.presentNowIfPending(window: window)
-            model.appendFilter(c)
-        }
-        hotkey.onFilterBackspace = { [weak self] in
-            self?.presentNowIfPending(window: window)
-            model.backspaceFilter()
-        }
+        hotkey.onCloseSelected = { present(); model.closeSelected() }
+        hotkey.onCloseSelectedApp = { present(); model.closeSelectedApp() }
+        hotkey.onHideSelected = { present(); model.hideSelected() }
+        hotkey.onNavigate = { present(); model.navigate(direction: $0) }
+        hotkey.onPickIndex = { present(); model.pickIndex($0) }
+        hotkey.onPickSelectOnly = { present(); model.selectIndex($0) }
+        hotkey.onFilterAppend = { present(); model.appendFilter($0) }
+        hotkey.onFilterBackspace = { present(); model.backspaceFilter() }
         hotkey.onStickyToggle = {
             SwitchPreferences.shared.stickyMode.toggle()
         }
         hotkey.onOpenSettings = { [weak self] in
-            MainActor.assumeIsolated { SettingsWindow.shared.show(hostService: self?.hostService) }
+            MainActor.assumeIsolated { self?.showSettings() }
         }
 
-        SwitchPreferences.shared.$verticalList
-            .dropFirst()
-            .sink { [weak window] _ in window?.applyContentSize() }
+        SwitchPreferences.shared.$appearance
+            .sink { NSApp.appearance = $0.nsAppearance }
             .store(in: &cancellables)
-        SwitchPreferences.shared.$thumbnailHeight
-            .dropFirst()
-            .sink { [weak window] _ in window?.applyContentSize() }
-            .store(in: &cancellables)
+        // present() sizes the panel, so settings changes need no resize here.
         SwitchPreferences.shared.$showThumbnails
             .dropFirst()
-            .sink { [weak self, weak window] enabled in
-                window?.applyContentSize()
+            .sink { [weak self] enabled in
                 if enabled && CGPreflightScreenCaptureAccess() == false {
-                    self?.showSettings()
-                } else if self?.requiredPermissionsGranted == true {
-                    self?.startHotkeyIfNeeded()
-                    self?.startFocusTrackerIfNeeded()
+                    self?.showOnboarding()
                 }
             }
             .store(in: &cancellables)
@@ -148,13 +113,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.model = model
         self.hotkey = hotkey
         self.window = window
-        self.focusTracker = FocusTracker()
         self.hostService = ControlHostService()
         self.statusBar = StatusBarController(
             showSwitcher: { [weak self] in self?.showSwitcher() },
             showSettings: { [weak self] in self?.showSettings() }
         )
+        self.onboardingModel = PermissionStatusModel()
         self.hostService?.start()
+        self.focusTracker = FocusTracker()
 
         NotificationCenter.default.addObserver(
             self, selector: #selector(handleCheckForUpdates),
@@ -163,37 +129,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if canImport(Sparkle)
         _ = updaterController
         #endif
-        NotificationCenter.default.addObserver(
-            forName: HotkeyConfig.didChangeNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            self?.hotkey?.reload()
-        }
 
-        showSettings()
-        if requiredPermissionsGranted {
-            startHotkeyIfNeeded()
-            startFocusTrackerIfNeeded()
-        }
+        // Hotkeys need only Accessibility; a missing or reset Screen Recording grant just loses thumbnails (#198).
+        startServicesIfNeeded()
+        if !PermissionStatusModel.requiredGranted { showOnboarding() }
 
-        // Background poll: as soon as both are granted, install the tap.
-        permsTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+        // Background poll: as soon as Accessibility is granted, install the tap.
+        permsTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] timer in
             guard let self else { return }
-            if self.requiredPermissionsGranted {
-                self.startHotkeyIfNeeded()
-                self.startFocusTrackerIfNeeded()
+            if self.servicesStarted {
+                timer.invalidate()
+                self.permsTimer = nil
+            } else {
+                self.startServicesIfNeeded()
             }
         }
 
-        // Watchdog: armed with no panel visible and none pending means the tap
-        // is consuming keystrokes for a picker that doesn't exist (the "keyboard
-        // stops working until Switch quits" report). Clear it.
+        // Watchdog: armed with no panel visible means the tap is consuming keystrokes
+        // for a picker that doesn't exist (the "keyboard stops working until Switch
+        // quits" report). Clear it. model.arm sets visible before scheduling the present.
         armedWatchdog = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, let hotkey = self.hotkey, let model = self.model else { return }
+                guard let self else { return }
+                self.statusBar?.setWarning(Self.hotkeyWarning())
+                guard let hotkey = self.hotkey, let model = self.model else { return }
                 guard hotkey.isArmed else { return }
-                if !model.visible && self.pendingPresent == nil {
-                    hotkey.clearArmed()
-                } else if model.visible {
+                if !model.visible {
+                    hotkey.clearShownArm()
+                } else {
                     hotkey.recoverIfReleaseWasMissed()
                 }
             }
@@ -211,6 +174,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             forName: .switchRecorderEnded, object: nil, queue: .main
         ) { [weak self] _ in
             self?.hotkey?.setSuspended(false)
+        }
+
+        // Nothing releases ⌘ across sleep, lock or a user switch: on return the watchdog would commit the
+        // stale selection, and a sticky picker would keep eating keys (#211).
+        let ws = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification,
+                     NSWorkspace.sessionDidResignActiveNotification] {
+            ws.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { cancelAndDismiss() }
+            }
+        }
+        DistributedNotificationCenter.default().addObserver(
+            forName: NSNotification.Name("com.apple.screenIsLocked"), object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { cancelAndDismiss() }
         }
 
         // A click in another app while the picker floats (sticky mode) should
@@ -240,14 +218,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // Relaunching while already running reopens Settings and restores the menu bar icon if it was dragged off.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         statusBar?.setHidden(UserDefaults.standard.bool(forKey: SwitchPreferences.hideMenuBarIconKey))
-        showSettings()
+        // Accessibility alone runs Switch (#198); Settings → Permissions covers Screen Recording.
+        if AXIsProcessTrusted() {
+            showSettings()
+        } else {
+            showOnboarding()
+        }
         return true
     }
 
-    private var requiredPermissionsGranted: Bool {
-        let thumbnailsEnabled = (UserDefaults.standard.object(forKey: SwitchPreferences.showThumbnailsKey) as? Bool) ?? true
-        let screenCaptureOK = !thumbnailsEnabled || CGPreflightScreenCaptureAccess()
-        return AXIsProcessTrusted() && screenCaptureOK
+    /// Shown in the menu bar when macOS keeps keys from reaching the tap (#198).
+    private static func hotkeyWarning() -> String? {
+        if !AXIsProcessTrusted() { return "Hotkeys off: Accessibility is not granted" }
+        guard IsSecureEventInputEnabled() else { return nil }
+        let root = IORegistryGetRootEntry(kIOMainPortDefault)
+        defer { IOObjectRelease(root) }
+        let users = IORegistryEntryCreateCFProperty(root, "IOConsoleUsers" as CFString, kCFAllocatorDefault, 0)?
+            .takeRetainedValue() as? [[String: Any]]
+        let pid = users?.lazy.compactMap { $0["kCGSSessionSecureInputPID"] as? Int }.first
+        let app = pid.flatMap { NSRunningApplication(processIdentifier: pid_t($0))?.localizedName } ?? "another app"
+        return "Hotkeys paused: Secure Input is on in \(app)"
     }
 
     private func schedulePresent(window: SwitcherWindow) {
@@ -257,7 +247,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window?.present()
         }
         pendingPresent = work
-        let ms = (UserDefaults.standard.object(forKey: SwitchPreferences.pickerActivationDelayKey) as? Double) ?? SwitchPreferences.defaultPickerActivationDelay
+        let ms = SwitchPreferences.storedActivationDelay
         DispatchQueue.main.asyncAfter(deadline: .now() + ms / 1000.0, execute: work)
     }
 
@@ -268,23 +258,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.present()
     }
 
+    /// Every way the picker closes. clearShownArm leaves alone an arm the tap made after this one,
+    /// so a stale close can't strand a fresh picker with nothing armed.
+    @MainActor private func finish(commit: Bool, stickyQuickTap: Bool = false) {
+        cancelPendingPresent()
+        hotkey?.clearShownArm()
+        if commit { model?.commit(stickyQuickTap: stickyQuickTap) } else { model?.cancel() }
+        window?.dismiss()
+    }
+
     private func cancelPendingPresent() {
         pendingPresent?.cancel()
         pendingPresent = nil
     }
 
-    private func startHotkeyIfNeeded() {
-        guard !hotkeyStarted else { return }
-        hotkey?.start()
-        hotkeyStarted = true
+    private func startServicesIfNeeded() {
+        // A failed start leaves servicesStarted false so the permission poll tries again.
+        guard !servicesStarted, hotkey?.start() == true else { return }
+        servicesStarted = true
+        // The tap is live now; onboarding or Sparkle went .regular only while it couldn't be, whatever window is still up.
+        NSApp.setActivationPolicy(.accessory)
         WindowStore.shared.refresh()
         MainActor.assumeIsolated { model?.startPrewarm() }
-    }
-
-    private func startFocusTrackerIfNeeded() {
-        guard !focusTrackerStarted else { return }
         focusTracker?.start()
-        focusTrackerStarted = true
     }
 
     @objc private func handleCheckForUpdates() {
@@ -293,26 +289,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #else
         let alert = NSAlert()
         alert.messageText = "Updates not configured"
-        alert.informativeText = "This build doesn't include Sparkle. Visit switch-dev.sanyamgarg.com to download the latest."
+        alert.informativeText = "This SwitchinTosh build doesn't include an updater."
         alert.runModal()
         #endif
     }
 
+    private func showOnboarding() {
+        guard let onboardingModel else { return }
+        if onboardingWindow == nil {
+            let host = NSHostingController(rootView: OnboardingView().environmentObject(onboardingModel))
+            let win = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 440, height: 260),
+                styleMask: [.titled, .closable],
+                backing: .buffered,
+                defer: false
+            )
+            win.title = "SwitchinTosh"
+            win.contentViewController = host
+            win.center()
+            win.isReleasedWhenClosed = false
+            win.delegate = self
+            onboardingWindow = win
+        }
+        // .regular (Dock, ⌘-Tab) only before the tap runs: an inactive .regular app's activate() is ignored, breaking switching.
+        if !servicesStarted { NSApp.setActivationPolicy(.regular) }
+        NSApp.activate(ignoringOtherApps: true)
+        onboardingWindow?.makeKeyAndOrderFront(nil)
+        onboardingWindow?.orderFrontRegardless()
+    }
+
     func showSwitcher() {
         MainActor.assumeIsolated {
-            guard requiredPermissionsGranted else {
-                showSettings()
-                return
-            }
-            startHotkeyIfNeeded()
-            startFocusTrackerIfNeeded()
+            guard AXIsProcessTrusted() else { showOnboarding(); return }
+            startServicesIfNeeded()
             guard let model, let window else { return }
             cancelPendingPresent()
-            hotkey?.clearArmed()
-            model.arm(.allWindows)
+            hotkey?.clearShownArm()
+            model.arm(HotkeyManager.ArmStyle(mode: .allWindows))
             window.present()
         }
     }
+
     func showSettings() {
         MainActor.assumeIsolated {
             SettingsWindow.shared.show(hostService: hostService)
@@ -320,163 +337,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+extension AppDelegate: NSWindowDelegate {
+    func windowWillClose(_ notification: Notification) {
+        guard let win = notification.object as? NSWindow, win == onboardingWindow else { return }
+        onboardingModel?.stopPolling()
+        onboardingWindow = nil
+        demoteIfNoWindows()
+    }
+}
 
 #if canImport(Sparkle)
 extension AppDelegate: SPUStandardUserDriverDelegate {
-    // An accessory app's windows are invisible to app switchers; go regular while Sparkle's update UI is up.
+    // An accessory app's windows are invisible to app switchers; go regular while Sparkle's update UI is up,
+    // but only before the tap runs: an inactive .regular app's activate() is ignored, breaking switching.
     func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState) {
-        NSApp.setActivationPolicy(.regular)
+        if !servicesStarted { NSApp.setActivationPolicy(.regular) }
         NSApp.activate(ignoringOtherApps: true)
     }
 
     func standardUserDriverWillFinishUpdateSession() {
-        NSApp.setActivationPolicy(.regular)
+        demoteIfNoWindows()
     }
 }
 #endif
-
-final class SwitcherWindow: NSPanel {
-    private let model: SwitchModel
-
-    init(model: SwitchModel) {
-        self.model = model
-        super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 880, height: 560),
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false
-        )
-        isOpaque = false
-        backgroundColor = .clear
-        hasShadow = true
-        level = .floating
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        isMovable = false
-        isReleasedWhenClosed = false
-        hidesOnDeactivate = false
-
-        let host = NSHostingView(rootView: SwitchView().environmentObject(model))
-        host.translatesAutoresizingMaskIntoConstraints = false
-        contentView = host
-        NSLayoutConstraint.activate([
-            host.leadingAnchor.constraint(equalTo: contentView!.leadingAnchor),
-            host.trailingAnchor.constraint(equalTo: contentView!.trailingAnchor),
-            host.topAnchor.constraint(equalTo: contentView!.topAnchor),
-            host.bottomAnchor.constraint(equalTo: contentView!.bottomAnchor)
-        ])
-        applyContentSize()
-    }
-
-    override var canBecomeKey: Bool { false }
-    override var canBecomeMain: Bool { false }
-
-    override func sendEvent(_ event: NSEvent) {
-        if event.type == .otherMouseUp, event.buttonNumber == 2, model.visible,
-           model.mode != .spaces,
-           !UserDefaults.standard.bool(forKey: SwitchPreferences.disableMouseKey),
-           let wid = model.pointerWindowID {
-            model.closeWindow(withWindowID: wid)
-            return
-        }
-        super.sendEvent(event)
-    }
-
-    func applyContentSize(for screen: NSScreen? = nil) {
-        let fitted = SwitcherPanelSize.current(
-            mode: model.mode,
-            itemCount: model.filteredWindows.count,
-            screen: screen
-        )
-        model.panelSize = CGSize(width: fitted.width, height: fitted.height)
-        setContentSize(fitted)
-    }
-
-    func present() {
-        // Re-asserted every present so the panel migrates across Spaces.
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        animationBehavior = SwitchPreferences.shared.disableAnimations ? .none : .default
-
-        let cursor = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first(where: { NSMouseInRect(cursor, $0.frame, false) })
-            ?? NSScreen.main
-        applyContentSize(for: screen)
-        if let screen {
-            let visible = screen.visibleFrame
-            setFrameOrigin(NSPoint(
-                x: visible.midX - frame.width / 2,
-                y: visible.midY - frame.height / 2
-            ))
-        }
-        orderFrontRegardless()
-    }
-
-    func dismiss() {
-        orderOut(nil)
-    }
-}
-
-private enum SwitcherPanelSize {
-    static func current(mode: HotkeyManager.Mode, itemCount: Int, screen: NSScreen?) -> NSSize {
-        let defaults = UserDefaults.standard
-        let isList = defaults.bool(forKey: SwitchPreferences.verticalListKey)
-        let thumb = CGFloat((defaults.object(forKey: SwitchPreferences.thumbnailHeightKey) as? Double) ?? SwitchPreferences.defaultThumbnailHeight)
-        let scale = thumb / CGFloat(SwitchPreferences.defaultThumbnailHeight)
-        let count = max(itemCount, 1)
-        let size: NSSize
-        switch (mode, isList) {
-        case (.spaces, _):
-            size = listSize(defaults: defaults, count: count, scale: scale)
-        case (.allWindows, true):
-            size = NSSize(width: 520 * scale, height: 560 * scale)
-        case (.allWindows, false):
-            size = NSSize(width: 880 * scale, height: 560 * scale)
-        case (.currentApp, true):
-            size = listSize(defaults: defaults, count: count, scale: scale)
-        case (.currentApp, false):
-            size = gridSize(defaults: defaults, count: count, thumb: thumb, scale: scale)
-        }
-        return fit(size, on: screen)
-    }
-
-    private static func listSize(defaults: UserDefaults, count: Int, scale: CGFloat) -> NSSize {
-        let showHints = (defaults.object(forKey: SwitchPreferences.showHintStripKey) as? Bool) ?? true
-        let showThumbs = (defaults.object(forKey: SwitchPreferences.showThumbnailsKey) as? Bool) ?? true
-        let showPreview = ((defaults.object(forKey: SwitchPreferences.verticalShowPreviewKey) as? Bool) ?? true) && showThumbs
-        let hintHeight: CGFloat = showHints ? 38 : 0
-        let rowHeight: CGFloat = showPreview ? 62 : 48
-        let visibleRows = min(count, 8)
-        let rowGaps = CGFloat(max(visibleRows - 1, 0)) * 4
-        let height = 26 + CGFloat(visibleRows) * rowHeight + rowGaps + hintHeight + 20
-        return NSSize(width: 520 * scale, height: min(560 * scale, max(260, height)))
-    }
-
-    private static func gridSize(defaults: UserDefaults, count: Int, thumb: CGFloat, scale: CGFloat) -> NSSize {
-        let showHints = (defaults.object(forKey: SwitchPreferences.showHintStripKey) as? Bool) ?? true
-        let showThumbs = (defaults.object(forKey: SwitchPreferences.showThumbnailsKey) as? Bool) ?? true
-        let tileThumb: CGFloat = showThumbs ? thumb : SwitchPreferences.compactThumbnailHeight
-        let configuredColumns = (defaults.object(forKey: SwitchPreferences.gridColumnsKey) as? Int) ?? SwitchPreferences.defaultGridColumns
-        let columns = min(max(configuredColumns, 1), max(count, 3))
-        let baseWidth: CGFloat = 880 * scale
-        let horizontalPadding: CGFloat = 44
-        let columnSpacing: CGFloat = 14
-        let usable = baseWidth - horizontalPadding - CGFloat(max(configuredColumns - 1, 0)) * columnSpacing
-        let columnWidth = usable / CGFloat(configuredColumns)
-        let width = horizontalPadding + CGFloat(columns) * columnWidth + CGFloat(max(columns - 1, 0)) * columnSpacing
-
-        let rows = Int(ceil(Double(count) / Double(columns)))
-        let tileHeight = tileThumb + 52
-        let rowsHeight = CGFloat(rows) * tileHeight + CGFloat(max(rows - 1, 0)) * 14
-        let hintHeight: CGFloat = showHints ? 38 : 0
-        let height = 26 + 16 + rowsHeight + hintHeight
-        return NSSize(width: max(560, width), height: min(560 * scale, max(320, height)))
-    }
-
-    private static func fit(_ size: NSSize, on screen: NSScreen?) -> NSSize {
-        guard let screen else { return size }
-        let visible = screen.visibleFrame
-        return NSSize(
-            width: min(size.width, visible.width * 0.92),
-            height: min(size.height, visible.height * 0.92)
-        )
-    }
-}

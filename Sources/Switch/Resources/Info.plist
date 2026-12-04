@@ -17,15 +17,15 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.3.12</string>
+	<string>1.0.0</string>
 	<key>CFBundleVersion</key>
-	<string>26</string>
+	<string>39</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>
-	<false/>
+	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>SwitchinTosh uses Accessibility to focus, close, and move windows.</string>
+	<string>SwitchinTosh uses Automation to read and activate browser tabs.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSScreenCaptureUsageDescription</key>
