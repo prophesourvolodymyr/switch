@@ -481,7 +481,7 @@ final class SwitchPreferences: ObservableObject {
         accent = AccentChoice(rawValue: UserDefaults.standard.string(forKey: accentKey) ?? "") ?? .system
         appearance = Appearance(rawValue: UserDefaults.standard.string(forKey: appearanceKey) ?? "") ?? .system
         moveCursorToWindow = UserDefaults.standard.bool(forKey: SwitchPreferences.moveCursorToWindowKey)
-        backgroundBlur = BackgroundBlur(rawValue: UserDefaults.standard.string(forKey: backgroundBlurKey) ?? "") ?? .medium
+        backgroundBlur = BackgroundBlur(rawValue: UserDefaults.standard.string(forKey: backgroundBlurKey) ?? "") ?? .light
         showTitleFirst = UserDefaults.standard.bool(forKey: showTitleFirstKey)
         showCrossSpace = (UserDefaults.standard.object(forKey: SwitchPreferences.crossSpaceKey) as? Bool) ?? persisted?.visibility.showCrossWorkspace ?? true
         stickyMode = UserDefaults.standard.bool(forKey: SwitchPreferences.stickyModeKey)
@@ -521,9 +521,9 @@ final class SwitchPreferences: ObservableObject {
         baseCornerRadius = (UserDefaults.standard.object(forKey: SwitchPreferences.baseCornerRadiusKey) as? Double) ?? 34
         widgetCorner = WidgetCorner(rawValue: UserDefaults.standard.string(forKey: SwitchPreferences.widgetCornerKey) ?? "") ?? .bottomRight
         widgetIdleOpacity = (UserDefaults.standard.object(forKey: SwitchPreferences.widgetIdleOpacityKey) as? Double) ?? 0.55
-        glassBase = GlassBase(rawValue: UserDefaults.standard.string(forKey: SwitchPreferences.glassBaseKey) ?? "") ?? .liquid
+        glassBase = GlassBase(rawValue: UserDefaults.standard.string(forKey: SwitchPreferences.glassBaseKey) ?? "") ?? .clear
         glassCards = UserDefaults.standard.read(SwitchPreferences.glassCardsKey, default: true)
-        cardGlass = CardGlass(rawValue: UserDefaults.standard.string(forKey: SwitchPreferences.cardGlassKey) ?? "") ?? .frosted
+        cardGlass = CardGlass(rawValue: UserDefaults.standard.string(forKey: SwitchPreferences.cardGlassKey) ?? "") ?? .clear
         cardGlassTint = (UserDefaults.standard.object(forKey: SwitchPreferences.cardGlassTintKey) as? Double) ?? 0.06
         currentDisplayOnly = UserDefaults.standard.read(SwitchPreferences.currentDisplayOnlyKey, default: true)
         let inputModes = Self.storedInputModes()

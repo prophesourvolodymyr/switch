@@ -24,7 +24,7 @@ struct GlassLook: Equatable {
 }
 
 extension BlackGlassSurface {
-    init(shape: S, look: GlassLook, readability: CGFloat = SwitchTheme.BlackGlass.windowReadability, forceOpaque: Bool = false, frostedRadius: CGFloat? = nil) {
+    init(shape: S, look: GlassLook, readability: CGFloat = SwitchTheme.BlackGlass.windowReadability, forceOpaque: Bool = false, frosted: Bool = false) {
         self.init(
             shape: shape,
             hold: look.hold,
@@ -32,8 +32,8 @@ extension BlackGlassSurface {
             tint: Color.black.opacity(look.tint),
             readability: readability,
             forceOpaque: forceOpaque,
-            strength: look.strength,
-            frostedRadius: frostedRadius
+            frosted: frosted,
+            strength: look.strength
         )
     }
 }

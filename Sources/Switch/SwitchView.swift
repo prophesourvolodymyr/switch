@@ -143,7 +143,7 @@ struct SwitchView: View {
                 shape: baseShape,
                 look: prefs.backgroundBlur.look,
                 forceOpaque: prefs.glassBase == .solid,
-                frostedRadius: prefs.glassBase == .frosted ? prefs.baseCornerRadius : nil
+                frosted: prefs.glassBase == .frosted
             )
         }
     }

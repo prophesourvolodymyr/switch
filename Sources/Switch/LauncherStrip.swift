@@ -40,8 +40,8 @@ struct LauncherStrip: View {
                 edge: .top,
                 readability: 0,
                 forceOpaque: prefs.glassBase == .solid,
-                strength: 0.85,
-                frostedRadius: prefs.glassBase == .frosted ? min(prefs.baseCornerRadius, PickerLayout.launcherHeight / 2) : nil
+                frosted: prefs.glassBase == .frosted,
+                strength: 0.85
             )
         }
         .frame(maxWidth: .infinity)

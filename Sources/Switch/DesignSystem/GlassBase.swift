@@ -1,7 +1,7 @@
 import Foundation
 
 enum GlassBase: String, CaseIterable, Identifiable {
-    case liquid
+    case clear
     case frosted
     case solid
 
@@ -9,7 +9,7 @@ enum GlassBase: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .liquid: "Liquid"
+        case .clear: "Clear"
         case .frosted: "Frosted"
         case .solid: "Solid"
         }
@@ -17,8 +17,8 @@ enum GlassBase: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .liquid: "The Tosh base: clear liquid glass with black settling at the bottom, the same as the Settings window."
-        case .frosted: "A plain frosted blur with the same black fade. Use it if the liquid glass ever looks flat."
+        case .clear: "Clear liquid glass: see-through and glossy, with black settling at the bottom. The ClippyTosh base."
+        case .frosted: "Frosted liquid glass: the same base, blurred more behind it."
         case .solid: "A solid dark base with no transparency."
         }
     }

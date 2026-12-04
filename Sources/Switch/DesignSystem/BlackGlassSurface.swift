@@ -9,11 +9,9 @@ struct BlackGlassSurface<S: Shape>: View {
     var readability: CGFloat = SwitchTheme.BlackGlass.windowReadability
     var lift: Double = SwitchTheme.BlackGlass.lift
     var forceOpaque = false
-    var frosted = true
+    var frosted = false
     /// Peak opacity of the black body at the solid edge; below 1 keeps glass visible all the way down.
     var strength: Double = SwitchTheme.BlackGlass.windowStrength
-    /// Non-nil swaps the liquid glass layer for a plain frosted blur with this corner radius.
-    var frostedRadius: CGFloat?
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -27,11 +25,7 @@ struct BlackGlassSurface<S: Shape>: View {
                 shape.fill(SwitchTheme.BlackGlass.graphite)
                 shape.stroke(Color.white.opacity(contrast == .increased ? 0.32 : 0.14), lineWidth: contrast == .increased ? 2 : 1)
             } else {
-                if let frostedRadius {
-                    ToshActiveBlur(cornerRadius: frostedRadius)
-                } else {
-                    BlackGlassLayer(shape: shape, tint: tint, frosted: frosted)
-                }
+                BlackGlassLayer(shape: shape, tint: tint, frosted: frosted)
                 shape
                     .fill(Color.black.opacity(strength))
                     .mask(LinearGradient(stops: profile.bodyStops(), startPoint: from, endPoint: to))
