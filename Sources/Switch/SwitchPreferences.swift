@@ -310,6 +310,10 @@ final class SwitchPreferences: ObservableObject {
         didSet { UserDefaults.standard.set(cardGlassTint, forKey: SwitchPreferences.cardGlassTintKey) }
     }
 
+    @Published var cardCornerRadius: Double {
+        didSet { UserDefaults.standard.set(cardCornerRadius, forKey: SwitchPreferences.cardCornerRadiusKey) }
+    }
+
     @Published var currentDisplayOnly: Bool {
         didSet { UserDefaults.standard.set(currentDisplayOnly, forKey: SwitchPreferences.currentDisplayOnlyKey) }
     }
@@ -435,6 +439,7 @@ final class SwitchPreferences: ObservableObject {
     nonisolated static let glassCardsKey = "switch.glassCards"
     nonisolated static let cardGlassKey = "switch.cardGlass"
     nonisolated static let cardGlassTintKey = "switch.cardGlassTint"
+    nonisolated static let cardCornerRadiusKey = "switch.cardCornerRadius"
     nonisolated static let currentDisplayOnlyKey = "switch.currentDisplayOnly"
     nonisolated static let typeToFilterKey = "switch.typeToFilter"
     nonisolated static let vimNavigationKey = "switch.vimNavigation"
@@ -525,6 +530,7 @@ final class SwitchPreferences: ObservableObject {
         glassCards = UserDefaults.standard.read(SwitchPreferences.glassCardsKey, default: true)
         cardGlass = CardGlass(rawValue: UserDefaults.standard.string(forKey: SwitchPreferences.cardGlassKey) ?? "") ?? .clear
         cardGlassTint = (UserDefaults.standard.object(forKey: SwitchPreferences.cardGlassTintKey) as? Double) ?? 0.06
+        cardCornerRadius = (UserDefaults.standard.object(forKey: SwitchPreferences.cardCornerRadiusKey) as? Double) ?? 24
         currentDisplayOnly = UserDefaults.standard.read(SwitchPreferences.currentDisplayOnlyKey, default: true)
         let inputModes = Self.storedInputModes()
         homeRowSelection = inputModes.homeRow

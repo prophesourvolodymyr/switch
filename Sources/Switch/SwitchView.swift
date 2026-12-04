@@ -105,6 +105,14 @@ struct SwitchView: View {
         RoundedRectangle(cornerRadius: prefs.baseCornerRadius, style: .continuous)
     }
 
+    private var cardRadius: CGFloat {
+        CGFloat(prefs.cardCornerRadius)
+    }
+
+    private var rowRadius: CGFloat {
+        min(cardRadius, 20)
+    }
+
     private var widgetGrabber: some View {
         ZStack {
             Capsule()
@@ -199,7 +207,6 @@ struct SwitchView: View {
             } else {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
-                        ToshGlassGroup(spacing: PickerLayout.gridSpacing) {
                         if isList {
                             LazyVStack(spacing: PickerLayout.listRowSpacing) {
                                 ForEach(Array(list.enumerated()), id: \.element.id) { idx, w in
@@ -231,7 +238,6 @@ struct SwitchView: View {
                             .padding(.horizontal, PickerLayout.gridHorizontalPadding)
                             .padding(.top, PickerLayout.gridTopPadding)
                             .padding(.bottom, PickerLayout.gridBottomPadding)
-                        }
                         }
                     }
                     // Initial too: the ScrollView is rebuilt each arm in the same update that sets the selection.
@@ -414,7 +420,7 @@ struct SwitchView: View {
             .frame(maxWidth: .infinity)
             .frame(height: thumbHeight ?? (prefs.capturesWindows ? prefs.thumbnailHeight : SwitchPreferences.compactThumbnailHeight)
                 * PickerLayout.tileScale(configured: prefs.gridColumns, count: model.windows.count))
-            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: max(cardRadius - PickerLayout.tilePadding, 4), style: .continuous))
             .overlay(alignment: .topLeading) {
                 if prefs.showStoplights && !window.isWindowless {
                     stoplights(for: window).padding(7)
@@ -461,8 +467,8 @@ struct SwitchView: View {
             .padding(.horizontal, 2)
         }
         .padding(PickerLayout.tilePadding)
-        .background { ToshCardGlass(shape: RoundedRectangle(cornerRadius: 9, style: .continuous)) }
-        .modifier(SelectionChrome(selected: selected, hovered: hovered, cornerRadius: 9, accent: prefs.accent.color, namespace: selectionNS, selectedValue: model.selected, animated: animationsEnabled))
+        .background { ToshCardGlass(shape: RoundedRectangle(cornerRadius: cardRadius, style: .continuous)) }
+        .modifier(SelectionChrome(selected: selected, hovered: hovered, cornerRadius: cardRadius, accent: prefs.accent.color, namespace: selectionNS, selectedValue: model.selected, animated: animationsEnabled))
         .contentShape(Rectangle())
         .onHover { handleHover($0, windowID: window.id, index: index) }
         .onTapGesture { handleTap(index: index) }
@@ -536,8 +542,8 @@ struct SwitchView: View {
         .padding(.horizontal, 10)
         .frame(height: PickerLayout.listRowHeight(preview: prefs.capturesWindows && prefs.verticalShowPreview, icon: prefs.appIconSize))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background { ToshCardGlass(shape: RoundedRectangle(cornerRadius: 8, style: .continuous)) }
-        .modifier(SelectionChrome(selected: selected, hovered: hovered, cornerRadius: 8, accent: prefs.accent.color, namespace: selectionNS, selectedValue: model.selected, animated: animationsEnabled))
+        .background { ToshCardGlass(shape: RoundedRectangle(cornerRadius: rowRadius, style: .continuous)) }
+        .modifier(SelectionChrome(selected: selected, hovered: hovered, cornerRadius: rowRadius, accent: prefs.accent.color, namespace: selectionNS, selectedValue: model.selected, animated: animationsEnabled))
         .contentShape(Rectangle())
         .onHover { handleHover($0, windowID: window.id, index: index) }
         .onTapGesture { handleTap(index: index) }

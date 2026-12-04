@@ -246,11 +246,11 @@ final class SwitchModel: ObservableObject {
         }
 
         thumbnailTask?.cancel()
-        guard visible else {
+        guard visible || initial else {
             thumbnailTask = nil
             return
         }
-        let thumbTargets = final.filter { !$0.isWindowless }
+        let thumbTargets = Self.captureOrder(final.filter { !$0.isWindowless })
         let gen = armGeneration
         // No purge here: a current-app or Spaces list would drop every other window's thumbnail; the maintenance pass purges.
         thumbnailTask = Task {
@@ -715,6 +715,12 @@ final class SwitchModel: ObservableObject {
         }
     }
 
+    private static func captureOrder(_ list: [WindowInfo]) -> [WindowInfo] {
+        let reachable = list.filter { !$0.isMinimized && !$0.isHidden && !$0.isCrossSpace }
+        let rest = list.filter { $0.isMinimized || $0.isHidden || $0.isCrossSpace }
+        return reachable + rest
+    }
+
     private func fetchThumbnails(for windows: [WindowInfo], force: Bool, batch: Bool = false) async {
         let prefs = SwitchPreferences.shared
         guard prefs.capturesWindows else {
@@ -723,6 +729,13 @@ final class SwitchModel: ObservableObject {
         }
         let side = prefs.captureResolution.maxSide
         var collected: [CGWindowID: NSImage] = [:]
+        var lastFlush = Date.distantPast
+        func flush() {
+            guard !collected.isEmpty, visible, !Task.isCancelled else { return }
+            thumbnails.merge(collected) { _, new in new }
+            collected.removeAll(keepingCapacity: true)
+            lastFlush = Date()
+        }
         await withTaskGroup(of: (CGWindowID, NSImage?).self) { group in
             for w in windows {
                 group.addTask {
@@ -732,14 +745,11 @@ final class SwitchModel: ObservableObject {
             }
             for await (id, img) in group {
                 guard !Task.isCancelled else { return }
-                if let img {
-                    if batch { collected[id] = img }
-                    else if visible, thumbnails[id] !== img { thumbnails[id] = img }
-                }
+                guard let img, thumbnails[id] !== img else { continue }
+                collected[id] = img
+                if !batch, Date().timeIntervalSince(lastFlush) > 0.07 { flush() }
             }
         }
-        if batch, !collected.isEmpty, visible, !Task.isCancelled {
-            thumbnails.merge(collected) { _, new in new }
-        }
+        flush()
     }
 }

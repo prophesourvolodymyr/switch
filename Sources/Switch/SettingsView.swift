@@ -642,7 +642,12 @@ struct SettingsView: View {
                 }
 
                 section("Shape") {
-                    SettingsCornerRow(prefs: prefs)
+                    VStack(spacing: 0) {
+                        SettingsCornerRow(prefs: prefs)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
+                        sliderRow("Card corners", "How round the window cards and rows are.",
+                                  value: $prefs.cardCornerRadius, in: 6...34, step: 1)
+                    }
                 }
 
                 section("Accent") {

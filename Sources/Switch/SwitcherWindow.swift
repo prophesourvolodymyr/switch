@@ -153,18 +153,55 @@ final class SwitcherWindow: NSPanel, NSWindowDelegate {
     func prewarm() {
         guard !prewarmed, !widgetOn, let screen = Self.pickerScreen() else { return }
         prewarmed = true
+        let placeholders = Self.warmupWindows()
+        let seeded = model.windows.isEmpty && !model.visible
+        if seeded {
+            model.thumbnails = Self.warmupThumbnails(for: placeholders)
+            model.windows = placeholders
+        }
         layout(on: screen)
         alphaValue = 0.01
         ignoresMouseEvents = true
         orderFrontRegardless()
         contentView?.layoutSubtreeIfNeeded()
         displayIfNeeded()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-            guard let self, !self.model.visible, !self.widgetOn else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            guard let self else { return }
+            if seeded, !self.model.visible, self.model.windows.first?.id == placeholders.first?.id {
+                self.model.windows = []
+                self.model.thumbnails = [:]
+            }
+            guard !self.model.visible, !self.widgetOn else { return }
             self.orderOut(nil)
             self.alphaValue = 1
             self.ignoresMouseEvents = false
         }
+    }
+
+    private static func warmupWindows() -> [WindowInfo] {
+        (0..<8).map { index in
+            let wide = index.isMultiple(of: 2)
+            return WindowInfo(
+                id: CGWindowID(UInt32.max - UInt32(index)),
+                pid: 0,
+                appName: "Warm up",
+                bounds: CGRect(x: 0, y: 0, width: wide ? 1440 : 800, height: wide ? 900 : 520),
+                title: "Warm up",
+                bundleID: index.isMultiple(of: 3) ? "com.apple.Safari" : "com.apple.finder"
+            )
+        }
+    }
+
+    private static func warmupThumbnails(for windows: [WindowInfo]) -> [CGWindowID: NSImage] {
+        var thumbnails: [CGWindowID: NSImage] = [:]
+        for window in windows {
+            thumbnails[window.id] = NSImage(size: NSSize(width: 32, height: 20), flipped: false) { rect in
+                NSColor(white: 0.3, alpha: 1).setFill()
+                rect.fill()
+                return true
+            }
+        }
+        return thumbnails
     }
 
     func present() {

@@ -72,17 +72,3 @@ struct ToshCardGlass<S: InsettableShape>: View {
         }
     }
 }
-
-struct ToshGlassGroup<Content: View>: View {
-    var spacing: CGFloat
-    @ViewBuilder var content: () -> Content
-    @ObservedObject private var prefs = SwitchPreferences.shared
-
-    var body: some View {
-        if #available(macOS 26.0, *), prefs.glassCards {
-            GlassEffectContainer(spacing: spacing) { content() }
-        } else {
-            content()
-        }
-    }
-}

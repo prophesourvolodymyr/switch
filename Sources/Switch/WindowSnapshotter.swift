@@ -4,7 +4,8 @@ import ScreenCaptureKit
 actor WindowSnapshotter {
     static let shared = WindowSnapshotter()
 
-    private static let maxConcurrent = 3
+    private static let maxConcurrent = 4
+    private static let freshness: TimeInterval = 0.8
     private static let deadline: Duration = .milliseconds(1500)
     private static let failureCooldown: TimeInterval = 2
     private static let shareableContentTTL: TimeInterval = 1
@@ -19,6 +20,7 @@ actor WindowSnapshotter {
     private struct Entry {
         let image: NSImage
         let bytes: Int
+        let capturedAt: Date
         var lastUsed: UInt64
     }
 
@@ -60,7 +62,7 @@ actor WindowSnapshotter {
 
     func snapshot(for id: CGWindowID, force: Bool = false, maxSide: CGFloat = 640) async -> NSImage? {
         let key = Key(id: id, bucket: Int(maxSide.rounded()))
-        if !force, let image = lookup(key) { return image }
+        if let image = lookup(key), !force || isFresh(key) { return image }
         guard CGPreflightScreenCaptureAccess(), !inCooldown(id) else { return lookup(key) }
         let captured = await awaitCapture(key, maxSide: maxSide, force: force)
         return captured ?? lookup(key)
@@ -246,8 +248,13 @@ actor WindowSnapshotter {
         clock &+= 1
         let bytes = Int(image.size.width * image.size.height) * 4
         cacheBytes += bytes - (cache[key]?.bytes ?? 0)
-        cache[key] = Entry(image: image, bytes: bytes, lastUsed: clock)
+        cache[key] = Entry(image: image, bytes: bytes, capturedAt: Date(), lastUsed: clock)
         evict()
+    }
+
+    private func isFresh(_ key: Key) -> Bool {
+        guard let entry = cache[key] else { return false }
+        return Date().timeIntervalSince(entry.capturedAt) < Self.freshness
     }
 
     private func evict() {
