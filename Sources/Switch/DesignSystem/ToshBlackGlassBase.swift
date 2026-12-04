@@ -3,24 +3,7 @@ import SwiftUI
 struct ToshBaseCutout: Equatable {
     var frame: CGRect
     var cornerRadius: CGFloat
-}
-
-struct ToshCutoutShape: Shape {
-    var cornerRadius: CGFloat
-    var cutout: CGRect
-    var cutoutRadius: CGFloat
-
-    var animatableData: CGRect.AnimatableData {
-        get { cutout.animatableData }
-        set { cutout.animatableData = newValue }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        let outer = Path(roundedRect: rect, cornerRadius: cornerRadius, style: .continuous)
-        guard cutout.width > 1, cutout.height > 1 else { return outer }
-        let hole = Path(roundedRect: cutout, cornerRadius: cutoutRadius, style: .continuous)
-        return Path(outer.cgPath.subtracting(hole.cgPath))
-    }
+    var opacity: Double = 1
 }
 
 struct ToshBlackGlassBase: View {
@@ -35,26 +18,35 @@ struct ToshBlackGlassBase: View {
 
     var body: some View {
         let radius = Self.windowCornerRadius
-        let hole = mode.isOpaque ? nil : cutout
-        let shape = ToshCutoutShape(
-            cornerRadius: radius,
-            cutout: hole?.frame ?? .zero,
-            cutoutRadius: hole?.cornerRadius ?? 0
-        )
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         ZStack {
             BlackGlassSurface(
                 shape: shape,
                 hold: SwitchTheme.BlackGlass.windowHold,
                 featherEnd: SwitchTheme.BlackGlass.windowFeatherEnd,
-                forceOpaque: mode.isOpaque || !prefs.glassBackground,
-                blurRadius: radius
+                forceOpaque: mode.isOpaque || prefs.glassBase == .solid,
+                frostedRadius: prefs.glassBase == .frosted ? radius : nil
             )
             if let accent {
                 RadialGradient(colors: [accent.opacity(0.10), .clear], center: .topTrailing, startRadius: 0, endRadius: 460)
-                    .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                    .clipShape(shape)
                     .allowsHitTesting(false)
             }
         }
         .ignoresSafeArea()
+        .mask {
+            ZStack(alignment: .topLeading) {
+                Rectangle()
+                if let cutout, !mode.isOpaque {
+                    RoundedRectangle(cornerRadius: cutout.cornerRadius, style: .continuous)
+                        .frame(width: cutout.frame.width, height: cutout.frame.height)
+                        .offset(x: cutout.frame.minX, y: cutout.frame.minY)
+                        .opacity(cutout.opacity)
+                        .blendMode(.destinationOut)
+                }
+            }
+            .compositingGroup()
+            .ignoresSafeArea()
+        }
     }
 }

@@ -70,6 +70,7 @@
 		B7930F5ED8B4D628D0E6ACFC /* SwitchinToshCore in Frameworks */ = {isa = PBXBuildFile; productRef = 81477950ED628D51A75244C1 /* SwitchinToshCore */; };
 		BD619771B96F8709CEBF3CEE /* KeyRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81047C7234C6A8DA95428D6A /* KeyRecorder.swift */; };
 		C1604E45CAAEC34BB6858673 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A030195E1D4E0272310EEE20 /* SettingsView.swift */; };
+		C4202500F00D3BC50EDCECEA /* GlassBase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CA020C7B5DBE09905F26271 /* GlassBase.swift */; };
 		C522E8B68DBBF4E5E8661194 /* SettingsRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB71D6E73F467CCE1FD3FBD /* SettingsRootView.swift */; };
 		CAACDBF6D827272BE04011FD /* SwitchModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44C063786609B14B2F38F1F8 /* SwitchModel.swift */; };
 		CC21472307E0C2F03431BDA9 /* SettingsStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7CC712446AA44BA5C89E4F6 /* SettingsStyle.swift */; };
@@ -160,6 +161,7 @@
 		96B8A29CDEBC85C0FED647FF /* F01ConnectionSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = F01ConnectionSettingsView.swift; sourceTree = "<group>"; };
 		97CDEC9A2BDCDABE79A73178 /* SettingsNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsNavigation.swift; sourceTree = "<group>"; };
 		984F780CBEC982E2297CF013 /* SwitchinToshCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SwitchinToshCore; path = ../Packages/SwitchinToshCore; sourceTree = SOURCE_ROOT; };
+		9CA020C7B5DBE09905F26271 /* GlassBase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassBase.swift; sourceTree = "<group>"; };
 		9CEB5CF27D810E79EBA42D3A /* WorkspaceControlAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceControlAdapter.swift; sourceTree = "<group>"; };
 		9D992384B8C749F20B334B65 /* SettingsWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindow.swift; sourceTree = "<group>"; };
 		A030195E1D4E0272310EEE20 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
@@ -396,6 +398,7 @@
 				717078628412FEA88221892A /* BlackGlassLayer.swift */,
 				D003F3847B437F878F7EA08D /* BlackGlassProfile.swift */,
 				E324B0EA8AF2F7A087EF9DDD /* BlackGlassSurface.swift */,
+				9CA020C7B5DBE09905F26271 /* GlassBase.swift */,
 				F39C1BA3C45E5261D2A47467 /* SpecularRim.swift */,
 				AB622E1D8C91F42E481070AD /* SwitchHaptics.swift */,
 				43BFB92E10BB87ABED7CDDB1 /* SwitchTheme.swift */,
@@ -530,6 +533,7 @@
 				59075027338C6EAA0761BDF6 /* DefaultControlHostAdapter.swift in Sources */,
 				AF3F9D435167097E3811B782 /* F01ConnectionSettingsView.swift in Sources */,
 				EF1F24CA86F0196B8700BDE2 /* FocusTracker.swift in Sources */,
+				C4202500F00D3BC50EDCECEA /* GlassBase.swift in Sources */,
 				790E2E836C12E5394D2F6803 /* HotkeyConfig.swift in Sources */,
 				24B7B230A12ACFFCAEAED885 /* HotkeyManager.swift in Sources */,
 				BD619771B96F8709CEBF3CEE /* KeyRecorder.swift in Sources */,

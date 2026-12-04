@@ -39,9 +39,9 @@ struct LauncherStrip: View {
                 tint: Color.black.opacity(0.10),
                 edge: .top,
                 readability: 0,
-                forceOpaque: !prefs.glassBackground,
+                forceOpaque: prefs.glassBase == .solid,
                 strength: 0.85,
-                blurRadius: min(prefs.baseCornerRadius, PickerLayout.launcherHeight / 2)
+                frostedRadius: prefs.glassBase == .frosted ? min(prefs.baseCornerRadius, PickerLayout.launcherHeight / 2) : nil
             )
         }
         .frame(maxWidth: .infinity)

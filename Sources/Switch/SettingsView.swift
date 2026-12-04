@@ -605,9 +605,20 @@ struct SettingsView: View {
     private var appearanceSections: some View {
                 section("Glass") {
                     VStack(spacing: 0) {
-                        toggleRow("Glass background",
-                                  "The picker, launcher strip, preview, and Settings sit on frosted glass. Off gives a solid dark base.",
-                                  $prefs.glassBackground)
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Base")
+                                .font(.system(size: 13, weight: .semibold))
+                            SettingsPillPicker(
+                                options: GlassBase.allCases,
+                                selection: $prefs.glassBase,
+                                title: { $0.label }
+                            )
+                            Text(prefs.glassBase.detail)
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Glass cards",
                                   "Window cards, rows, tabs, and the cards in Settings are liquid glass. Off gives flat cards.",
@@ -669,8 +680,8 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                     .padding(14)
-                    .disabled(!prefs.glassBackground)
-                    .opacity(prefs.glassBackground ? 1 : 0.45)
+                    .disabled(prefs.glassBase == .solid)
+                    .opacity(prefs.glassBase == .solid ? 0.45 : 1)
                 }
 
                 section("Picker") {

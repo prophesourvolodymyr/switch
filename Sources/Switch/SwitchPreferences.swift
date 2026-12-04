@@ -98,7 +98,7 @@ final class SwitchPreferences: ObservableObject {
         var look: GlassLook {
             switch self {
             case .light: GlassLook(hold: 0, featherEnd: 1.0, strength: 0.55, tint: 0.12)
-            case .medium: GlassLook(hold: 0, featherEnd: 0.95, strength: 0.75, tint: 0.18)
+            case .medium: GlassLook(hold: SwitchTheme.BlackGlass.windowHold, featherEnd: SwitchTheme.BlackGlass.windowFeatherEnd, strength: SwitchTheme.BlackGlass.windowStrength, tint: 0.16)
             case .heavy: GlassLook(hold: 0.10, featherEnd: 0.85, strength: 0.92, tint: 0.26)
             }
         }
@@ -294,8 +294,8 @@ final class SwitchPreferences: ObservableObject {
         didSet { UserDefaults.standard.set(widgetIdleOpacity, forKey: SwitchPreferences.widgetIdleOpacityKey) }
     }
 
-    @Published var glassBackground: Bool {
-        didSet { UserDefaults.standard.set(glassBackground, forKey: SwitchPreferences.glassBackgroundKey) }
+    @Published var glassBase: GlassBase {
+        didSet { UserDefaults.standard.set(glassBase.rawValue, forKey: SwitchPreferences.glassBaseKey) }
     }
 
     @Published var glassCards: Bool {
@@ -431,7 +431,7 @@ final class SwitchPreferences: ObservableObject {
     nonisolated static let baseCornerRadiusKey = "switch.baseCornerRadius"
     nonisolated static let widgetCornerKey = "switch.widgetCorner"
     nonisolated static let widgetIdleOpacityKey = "switch.widgetIdleOpacity"
-    nonisolated static let glassBackgroundKey = "switch.glassBackground"
+    nonisolated static let glassBaseKey = "switch.glassBase"
     nonisolated static let glassCardsKey = "switch.glassCards"
     nonisolated static let cardGlassKey = "switch.cardGlass"
     nonisolated static let cardGlassTintKey = "switch.cardGlassTint"
@@ -481,7 +481,7 @@ final class SwitchPreferences: ObservableObject {
         accent = AccentChoice(rawValue: UserDefaults.standard.string(forKey: accentKey) ?? "") ?? .system
         appearance = Appearance(rawValue: UserDefaults.standard.string(forKey: appearanceKey) ?? "") ?? .system
         moveCursorToWindow = UserDefaults.standard.bool(forKey: SwitchPreferences.moveCursorToWindowKey)
-        backgroundBlur = BackgroundBlur(rawValue: UserDefaults.standard.string(forKey: backgroundBlurKey) ?? "") ?? .light
+        backgroundBlur = BackgroundBlur(rawValue: UserDefaults.standard.string(forKey: backgroundBlurKey) ?? "") ?? .medium
         showTitleFirst = UserDefaults.standard.bool(forKey: showTitleFirstKey)
         showCrossSpace = (UserDefaults.standard.object(forKey: SwitchPreferences.crossSpaceKey) as? Bool) ?? persisted?.visibility.showCrossWorkspace ?? true
         stickyMode = UserDefaults.standard.bool(forKey: SwitchPreferences.stickyModeKey)
@@ -521,7 +521,7 @@ final class SwitchPreferences: ObservableObject {
         baseCornerRadius = (UserDefaults.standard.object(forKey: SwitchPreferences.baseCornerRadiusKey) as? Double) ?? 34
         widgetCorner = WidgetCorner(rawValue: UserDefaults.standard.string(forKey: SwitchPreferences.widgetCornerKey) ?? "") ?? .bottomRight
         widgetIdleOpacity = (UserDefaults.standard.object(forKey: SwitchPreferences.widgetIdleOpacityKey) as? Double) ?? 0.55
-        glassBackground = UserDefaults.standard.read(SwitchPreferences.glassBackgroundKey, default: true)
+        glassBase = GlassBase(rawValue: UserDefaults.standard.string(forKey: SwitchPreferences.glassBaseKey) ?? "") ?? .liquid
         glassCards = UserDefaults.standard.read(SwitchPreferences.glassCardsKey, default: true)
         cardGlass = CardGlass(rawValue: UserDefaults.standard.string(forKey: SwitchPreferences.cardGlassKey) ?? "") ?? .frosted
         cardGlassTint = (UserDefaults.standard.object(forKey: SwitchPreferences.cardGlassTintKey) as? Double) ?? 0.06

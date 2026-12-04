@@ -100,8 +100,8 @@ struct LivePreviewChromeView: View {
         ZStack(alignment: .bottom) {
             BlackGlassSurface(
                 shape: RoundedRectangle(cornerRadius: LivePreviewLayout.cornerRadius, style: .continuous),
-                forceOpaque: !prefs.glassBackground,
-                blurRadius: LivePreviewLayout.cornerRadius
+                forceOpaque: prefs.glassBase == .solid,
+                frostedRadius: prefs.glassBase == .frosted ? LivePreviewLayout.cornerRadius : nil
             )
             LivePreviewTitleStrip(appName: model.appName, title: model.title)
                 .frame(height: LivePreviewLayout.titleHeight)

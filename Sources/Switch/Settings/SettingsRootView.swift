@@ -53,7 +53,8 @@ private struct SettingsWindowContent: View {
                     accent: navigation.page.family.color,
                     cutout: ToshBaseCutout(
                         frame: layout.isVisible || mode.reduceMotion ? panelFrame : panelFrame.offsetBy(dx: -(width + inset * 2), dy: 0),
-                        cornerRadius: SettingsStyle.sidebarRadius
+                        cornerRadius: SettingsStyle.sidebarRadius,
+                        opacity: layout.isVisible ? 1 : 0
                     )
                 )
                 HStack(alignment: .top, spacing: 0) {

@@ -62,7 +62,7 @@ final class SwitcherWindow: NSPanel, NSWindowDelegate {
             .sink { [weak self] _ in self?.updateWidgetAlpha() }
     }
 
-    override var canBecomeKey: Bool { false }
+    override var canBecomeKey: Bool { !widgetOn }
     override var canBecomeMain: Bool { false }
 
     override func sendEvent(_ event: NSEvent) {
@@ -182,6 +182,7 @@ final class SwitcherWindow: NSPanel, NSWindowDelegate {
         layout(on: Self.pickerScreen())
         if !isVisible { alphaValue = reducesMotion ? 1 : 0 }
         orderFrontRegardless()
+        makeKey()
         guard !reducesMotion else { alphaValue = 1; return }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.09

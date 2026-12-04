@@ -142,8 +142,8 @@ struct SwitchView: View {
             BlackGlassSurface(
                 shape: baseShape,
                 look: prefs.backgroundBlur.look,
-                forceOpaque: !prefs.glassBackground,
-                blurRadius: prefs.baseCornerRadius
+                forceOpaque: prefs.glassBase == .solid,
+                frostedRadius: prefs.glassBase == .frosted ? prefs.baseCornerRadius : nil
             )
         }
     }

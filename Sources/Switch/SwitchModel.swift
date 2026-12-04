@@ -166,7 +166,7 @@ final class SwitchModel: ObservableObject {
         let frontApp = NSWorkspace.shared.frontmostApplication
         armFrontmostPID = frontApp?.processIdentifier
         armFrontmostBundleID = frontApp?.bundleIdentifier
-        armSelfHadKeyWindow = NSApp.keyWindow != nil
+        armSelfHadKeyWindow = NSApp.keyWindow.map { !($0 is SwitcherWindow) } ?? false
         if let snap = WindowStore.shared.current {
             apply(snapshot: snap, initial: true)
         } else {
@@ -229,7 +229,7 @@ final class SwitchModel: ObservableObject {
             } else {
                 // Own windows aren't listed, so with Switch frontmost the most recent listed window is already the previous one.
                 // Only treat Switch as frontmost when it genuinely owns a visible key window (Settings/About/
-                // onboarding); the picker panel can't become key, so keyWindow != nil rules out the stale
+                // onboarding); the picker panel never counts, so keyWindow != nil rules out the stale
                 // "still frontmost after closing a window" state behind #90.
                 let list = filteredWindows
                 selected = (stickySession || selfFront) ? mruIndex(in: list, skipping: nil) ?? 0

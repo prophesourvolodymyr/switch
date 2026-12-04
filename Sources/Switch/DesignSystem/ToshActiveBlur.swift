@@ -3,7 +3,7 @@ import SwiftUI
 
 struct ToshActiveBlur: NSViewRepresentable {
     var cornerRadius: CGFloat
-    var material: NSVisualEffectView.Material = .underWindowBackground
+    var material: NSVisualEffectView.Material = .hudWindow
 
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
