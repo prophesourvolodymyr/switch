@@ -1,5 +1,7 @@
 import Foundation
 import Combine
+import DeckHostKit
+import DeckModules
 import SwitchinToshCore
 
 @MainActor
@@ -21,6 +23,7 @@ final class ControlHostService: ObservableObject {
     let packageArtifactClient: PackageArtifactClient?
     private(set) var actionRouter: ActionRouter?
     let defaultControlAdapter: DefaultControlHostAdapter
+    let deckHub: DeckHostHub
     private var remoteApprovalWaiters: [PairingAttemptID: CheckedContinuation<Bool, Never>] = [:]
     private var remoteApprovalOutcomes: [PairingAttemptID: Bool] = [:]
     private var started = false
@@ -37,7 +40,8 @@ final class ControlHostService: ObservableObject {
         packageLifecycleManager: PackageLifecycleManager? = nil,
         marketplaceCatalogClient: MarketplaceCatalogClient? = nil,
         packageArtifactClient: PackageArtifactClient? = nil,
-        defaultControlAdapter: DefaultControlHostAdapter? = nil
+        defaultControlAdapter: DefaultControlHostAdapter? = nil,
+        deckFeatures: [any HostFeature]? = nil
     ) {
         self.secretStore = secretStore
         self.settingsBridge = settingsBridge ?? SettingsStoreBridge(secrets: secretStore)
@@ -72,6 +76,7 @@ final class ControlHostService: ObservableObject {
             clock: clock
         ))
         self.defaultControlAdapter = defaultControlAdapter ?? DefaultControlHostAdapter(clock: clock)
+        self.deckHub = DeckHostHub(features: deckFeatures ?? DeckRegistry.all.compactMap { $0.hostFeature?() })
         self.snapshot = nil
         self.actionRouter = nil
         self.actionRouter = ActionRouter(registry: self.capabilityRegistry, clock: clock) { [weak self] in
@@ -105,6 +110,11 @@ final class ControlHostService: ObservableObject {
         capabilityRegistry.registerAdapter(for: .apps, adapter: handler)
         capabilityRegistry.registerAdapter(for: .workspaces, adapter: handler)
         capabilityRegistry.registerAdapter(for: .media, adapter: handler)
+        for info in deckHub.featureInfos {
+            capabilityRegistry.registerDeckFeature(info) { [hub = deckHub] action, input in
+                try await hub.perform(feature: info.id, action: action, input: input)
+            }
+        }
     }
 
     func start() {
@@ -361,18 +371,40 @@ final class ControlHostService: ObservableObject {
         authenticate(sessionID: sessionID)
         guard let snapshot else { throw CoreError(code: .disconnectedHost, retryable: true) }
         try await channel.send(makeEnvelope(.snapshot(snapshot)))
-        try await runSession(channel)
+        try await runSession(channel, sessionID: sessionID)
     }
 
-    private func runSession(_ channel: LocalNetworkChannel) async throws {
+    private func runSession(_ channel: LocalNetworkChannel, sessionID: SessionID) async throws {
+        let deckSession = DeckHostSession(hub: deckHub, sessionID: sessionID, channel: channel, clock: clock)
+        let calls = SessionCalls()
+        do {
+            try await serveSession(channel, deckSession: deckSession, calls: calls)
+        } catch {
+            calls.cancelAll()
+            await deckSession.end()
+            throw error
+        }
+        calls.cancelAll()
+        await deckSession.end()
+    }
+
+    private func serveSession(_ channel: LocalNetworkChannel, deckSession: DeckHostSession, calls: SessionCalls) async throws {
         while true {
             let envelope = try await channel.receive()
+            if await deckSession.handle(envelope) { continue }
             switch envelope.payload {
             case .snapshotRequest:
                 guard let snapshot else { throw CoreError(code: .disconnectedHost, retryable: true) }
                 try await channel.send(makeEnvelope(.snapshot(snapshot), messageID: envelope.messageID))
             case .actionRequest(let request):
                 authenticate(sessionID: request.sessionID)
+                if capabilityRegistry.hasAsyncAdapter(request.capabilityID) {
+                    let messageID = envelope.messageID
+                    calls.add { [weak self] in
+                        await self?.answerAsync(request, messageID: messageID, on: channel)
+                    }
+                    continue
+                }
                 guard let result = dispatch(request) else {
                     throw CoreError(code: .disconnectedHost, retryable: true)
                 }
@@ -387,6 +419,14 @@ final class ControlHostService: ObservableObject {
                 throw CoreError(code: .invalidInput)
             }
         }
+    }
+
+    private func answerAsync(_ request: ActionRequest, messageID: RequestID, on channel: LocalNetworkChannel) async {
+        guard let result = await dispatchAsync(request) else { return }
+        guard let acknowledgement = try? makeEnvelope(.acknowledgement(result.acknowledgement), messageID: messageID),
+              let outcome = try? makeEnvelope(.actionResult(result.result), messageID: messageID) else { return }
+        try? await channel.send(acknowledgement)
+        try? await channel.send(outcome)
     }
 
     private static let authenticationAssociatedData = Data("switchintosh-auth-v1".utf8)
@@ -424,6 +464,22 @@ final class ControlHostService: ObservableObject {
         guard let result = actionRouter?.dispatch(request) else { return nil }
         refreshSnapshot()
         return result
+    }
+
+    func dispatchAsync(_ request: ActionRequest) async -> ActionRouter.DispatchResult? {
+        refreshPermissionsIfBlocked(for: request.capabilityID)
+        return await actionRouter?.dispatchAsync(request)
+    }
+
+    private func refreshPermissionsIfBlocked(for capabilityID: CapabilityID) {
+        guard let before = capabilityRegistry.capability(capabilityID),
+              before.availability == .permissionRequired,
+              let permission = before.permissionID,
+              permission == .accessibility || permission == .screenCapture else { return }
+        capabilityRegistry.refreshSystemPermissions()
+        if capabilityRegistry.capability(capabilityID)?.availability != before.availability {
+            refreshSnapshot()
+        }
     }
  
     var installedControlApps: [InstalledControlApp] {
@@ -529,4 +585,22 @@ final class ControlHostService: ObservableObject {
 enum HostProcessIdentity {
     static let displayName = Host.current().localizedName ?? "This Mac"
     static let accountLabel = NSUserName()
+}
+
+@MainActor
+private final class SessionCalls {
+    private var tasks: [UUID: Task<Void, Never>] = [:]
+
+    func add(_ operation: @escaping @MainActor () async -> Void) {
+        let id = UUID()
+        tasks[id] = Task { @MainActor [weak self] in
+            await operation()
+            self?.tasks.removeValue(forKey: id)
+        }
+    }
+
+    func cancelAll() {
+        for task in tasks.values { task.cancel() }
+        tasks.removeAll()
+    }
 }

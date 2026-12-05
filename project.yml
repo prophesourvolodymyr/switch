@@ -15,14 +15,25 @@ settings:
 packages:
   SwitchinToshCore:
     path: ../Packages/SwitchinToshCore
+  DeckKit:
+    path: ../Packages/DeckKit
 targets:
   SwitchinTosh:
     type: application
     platform: macOS
     sources:
       - path: Sources/Switch
+        excludes:
+          - Resources/MediaRemoteResources
+      - path: Sources/Switch/Resources/MediaRemoteResources
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: SwitchinToshCore
+      - package: DeckKit
+        product: DeckModules
+      - package: DeckKit
+        product: DeckHostKit
       - framework: /System/Library/PrivateFrameworks/SkyLight.framework
         embed: false
     settings:
@@ -48,6 +59,8 @@ targets:
     dependencies:
       - target: SwitchinTosh
       - package: SwitchinToshCore
+      - package: DeckKit
+        product: DeckHostKit
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

@@ -1,4 +1,5 @@
 import AppKit
+import DeckHostKit
 import Foundation
 import SwitchinToshCore
 
@@ -6,6 +7,7 @@ import SwitchinToshCore
 final class CapabilityRegistry: ObservableObject {
     private(set) var capabilities: [CapabilityID: Capability]
     private var adapters: [CapabilityID: @Sendable (String, JSONValue) throws -> JSONValue] = [:]
+    private var asyncAdapters: [CapabilityID: @Sendable (String, JSONValue) async throws -> JSONValue] = [:]
     private var permissionGrants: [PermissionID: PermissionGrantState] = [:]
 
     init() {
@@ -67,6 +69,33 @@ final class CapabilityRegistry: ObservableObject {
 
     func performFixtureAction(capabilityID: CapabilityID, actionName: String, input: JSONValue) throws -> JSONValue {
         try performAction(capabilityID: capabilityID, actionName: actionName, input: input)
+    }
+
+    func registerDeckFeature(
+        _ info: HostFeatureInfo,
+        perform: @escaping @Sendable (String, JSONValue) async throws -> JSONValue
+    ) {
+        let availability: CapabilityAvailability = {
+            guard let permission = info.permission else { return .available }
+            return permissionState(permission) == .granted ? .available : .permissionRequired
+        }()
+        guard let capability = try? info.makeCapability(availability: availability) else { return }
+        capabilities[capability.id] = capability
+        asyncAdapters[capability.id] = perform
+        if let permission = info.permission, permissionGrants[permission] == nil {
+            permissionGrants[permission] = .notRequested
+        }
+    }
+
+    func hasAsyncAdapter(_ capabilityID: CapabilityID) -> Bool {
+        asyncAdapters[capabilityID] != nil
+    }
+
+    func performActionAsync(capabilityID: CapabilityID, actionName: String, input: JSONValue) async throws -> JSONValue {
+        if let adapter = asyncAdapters[capabilityID] {
+            return try await adapter(actionName, input)
+        }
+        return try performAction(capabilityID: capabilityID, actionName: actionName, input: input)
     }
 
     func permissionState(_ permissionID: PermissionID) -> PermissionGrantState {

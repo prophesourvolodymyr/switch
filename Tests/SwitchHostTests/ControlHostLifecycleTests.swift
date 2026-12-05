@@ -23,7 +23,8 @@ final class ControlHostLifecycleTests: XCTestCase {
             transportListener: nil,
             clock: FixedClock(Timestamp(millisecondsSince1970: 1_700_000_000_000)),
             capabilityRegistry: registry,
-            hostIdentity: identity
+            hostIdentity: identity,
+            deckFeatures: []
         )
         service.start()
         XCTAssertEqual(service.state, .unpaired)
