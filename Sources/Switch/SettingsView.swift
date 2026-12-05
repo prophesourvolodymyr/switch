@@ -736,6 +736,10 @@ struct SettingsView: View {
                         toggleRow("Title pills",
                                   "Card titles sit on a dark pill so they stay readable on glass, and a long title scrolls on the selected card.",
                                   $prefs.titlePills)
+                        SettingsDivider(inset: SettingsStyle.rowInset)
+                        toggleRow("Lighter picker in Low Power Mode",
+                                  "While macOS Low Power Mode is on, the picker opens faster: frosted glass, flat cards, small previews, no animation, and slower refreshes.",
+                                  $prefs.lowPowerLite)
                     }
                 }
 

@@ -44,9 +44,11 @@ struct ToshCardGlass<S: InsettableShape>: View {
                 shape.fill(flat)
             }
         } else {
-            let body = prefs.cardGlass == .clear ? 0.05 : 0.10
+            let body = prefs.lite ? 0.10 : (prefs.cardGlass == .clear ? 0.05 : 0.10)
             ZStack {
-                if #available(macOS 26.0, *) {
+                if prefs.lite {
+                    shape.fill(Color.white.opacity(0.05))
+                } else if #available(macOS 26.0, *) {
                     Color.clear.glassEffect(
                         prefs.cardGlass.glass.tint(Color.white.opacity(prefs.cardGlassTint)).interactive(interactive),
                         in: shape

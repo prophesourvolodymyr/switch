@@ -75,7 +75,10 @@ final class SwitchModel: ObservableObject {
     var cancelAndDismiss: (() -> Void)?
 
     private var refreshTimer: Timer?
-    private var maintenanceTimer: Timer?
+    private var maintenanceTokens: [NSObjectProtocol] = []
+    private var maintenanceWork: DispatchWorkItem?
+    private var lastMaintenance = Date.distantPast
+    private var lastBrowserRefresh = Date.distantPast
     var armGeneration = 0
     var armFrontmostPID: pid_t?
     var armFrontmostBundleID: String?
@@ -188,7 +191,7 @@ final class SwitchModel: ObservableObject {
         resetTabWidget()
         let runningBrowsers = BrowserTabs.runningBundleIDs()
         browserTabs = browserTabs.filter { runningBrowsers.contains($0.bundleID) }
-        refreshBrowserTabs(for: gen)
+        refreshBrowserTabs(for: gen, force: style.tabs)
         pointerWindowID = nil
         let frontApp = NSWorkspace.shared.frontmostApplication
         armFrontmostPID = frontApp?.processIdentifier
@@ -248,6 +251,7 @@ final class SwitchModel: ObservableObject {
         }
 
         if initial {
+            warmAXElements(for: final)
             // The front app's newest window, listed or not: one opened since the last sweep is the real front.
             // Other apps' stamps don't count: an accessory panel (Raycast) or a background window isn't where the user is.
             let front = armFrontmostPID
@@ -293,12 +297,13 @@ final class SwitchModel: ObservableObject {
             thumbnailTask = nil
             return
         }
-        let thumbTargets = Self.captureOrder(final.filter { !$0.isWindowless })
+        let lite = SwitchPreferences.shared.lite
+        let thumbTargets = Array(Self.captureOrder(final.filter { !$0.isWindowless }).prefix(lite ? 12 : Int.max))
         let gen = armGeneration
         // No purge here: a current-app or Spaces list would drop every other window's thumbnail; the maintenance pass purges.
         thumbnailTask = Task {
             await fetchThumbnails(for: thumbTargets, force: false)
-            guard !initial, armGeneration == gen, visible else { return }
+            guard !initial, !lite, armGeneration == gen, visible else { return }
             await fetchThumbnails(for: thumbTargets, force: true, batch: true)
         }
     }
@@ -455,7 +460,8 @@ final class SwitchModel: ObservableObject {
 
     private func startRefreshTimer() {
         refreshTimer?.invalidate()
-        refreshTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+        let interval: TimeInterval = SwitchPreferences.shared.lite ? 4 : 1.5
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
                 guard SwitchPreferences.shared.capturesWindows else { return }
@@ -466,15 +472,46 @@ final class SwitchModel: ObservableObject {
         }
     }
 
+    private func warmAXElements(for list: [WindowInfo]) {
+        let missing = Dictionary(grouping: list.filter { $0.isCrossSpace && !$0.isWindowless && AXWindowCache.element(for: $0.id) == nil }, by: \.pid)
+        guard !missing.isEmpty else { return }
+        DispatchQueue.global(qos: .utility).async {
+            for (pid, windows) in missing {
+                AXHelpers.warmWindows(pid: pid, wids: Set(windows.map(\.id)), budget: 1.2)
+            }
+        }
+    }
+
     func startMaintenance() {
-        maintenanceTimer?.invalidate()
-        maintenanceTimer = Timer.scheduledTimer(withTimeInterval: 4.0, repeats: true) { [weak self] _ in
-            Task { @MainActor in
+        guard maintenanceTokens.isEmpty else { return }
+        let center = NSWorkspace.shared.notificationCenter
+        let names: [NSNotification.Name] = [
+            NSWorkspace.didActivateApplicationNotification,
+            NSWorkspace.didLaunchApplicationNotification,
+            NSWorkspace.didTerminateApplicationNotification,
+            NSWorkspace.activeSpaceDidChangeNotification,
+        ]
+        maintenanceTokens = names.map { name in
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.scheduleMaintenance() }
+            }
+        }
+    }
+
+    private func scheduleMaintenance() {
+        guard maintenanceWork == nil, !visible else { return }
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
                 guard let self else { return }
-                if self.visible { return }
+                self.maintenanceWork = nil
+                let gap: TimeInterval = SwitchPreferences.shared.lite ? 60 : 20
+                guard !self.visible, Date().timeIntervalSince(self.lastMaintenance) >= gap else { return }
+                self.lastMaintenance = Date()
                 self.pruneDeadWindows()
             }
         }
+        maintenanceWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: work)
     }
 
     private static let liveRefreshLimit = 10
@@ -732,7 +769,10 @@ final class SwitchModel: ObservableObject {
     }
 
     /// Never block arm(): osascript per browser takes hundreds of ms, and waiting on it pumps the run loop.
-    private func refreshBrowserTabs(for gen: Int) {
+    private func refreshBrowserTabs(for gen: Int, force: Bool) {
+        let minimum: TimeInterval = SwitchPreferences.shared.lite ? 10 : 3
+        if !force, !browserTabs.isEmpty, Date().timeIntervalSince(lastBrowserRefresh) < minimum { return }
+        lastBrowserRefresh = Date()
         BrowserTabs.refresh { [weak self] tabs in
             guard let self, self.armGeneration == gen, self.visible else { return }
             self.browserTabs = tabs
@@ -770,7 +810,7 @@ final class SwitchModel: ObservableObject {
             ? screen.map(Self.cgFrame) : nil
         refreshWidgetWindows()
         widgetTimer?.invalidate()
-        widgetTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
+        widgetTimer = Timer.scheduledTimer(withTimeInterval: SwitchPreferences.shared.lite ? 6 : 2.0, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refreshWidgetWindows() }
         }
     }
@@ -808,7 +848,7 @@ final class SwitchModel: ObservableObject {
             thumbnails = [:]
             return
         }
-        let side = prefs.captureResolution.maxSide
+        let side = prefs.effectiveCaptureResolution.maxSide
         var collected: [CGWindowID: NSImage] = [:]
         var lastFlush = Date.distantPast
         func flush() {

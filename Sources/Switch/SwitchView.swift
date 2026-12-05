@@ -95,7 +95,7 @@ struct SwitchView: View {
     private var showHeader: Bool { model.showsHeader }
 
     private var isSpaceMode: Bool { model.mode == .spaces }
-    private var animationsEnabled: Bool { !prefs.disableAnimations && !reduceMotion }
+    private var animationsEnabled: Bool { !prefs.effectiveDisableAnimations && !reduceMotion }
 
     private func switcherAnimation(_ animation: Animation) -> Animation? {
         animationsEnabled ? animation : nil
@@ -155,8 +155,8 @@ struct SwitchView: View {
             BlackGlassSurface(
                 shape: baseShape,
                 look: prefs.backgroundBlur.look,
-                forceOpaque: prefs.glassBase == .solid,
-                frosted: prefs.glassBase == .frosted
+                forceOpaque: prefs.effectiveGlassBase == .solid,
+                frosted: prefs.effectiveGlassBase == .frosted
             )
         }
     }

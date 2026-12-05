@@ -334,6 +334,29 @@ final class SwitchPreferences: ObservableObject {
         didSet { UserDefaults.standard.set(titlePills, forKey: SwitchPreferences.titlePillsKey) }
     }
 
+    @Published var lowPowerLite: Bool {
+        didSet { UserDefaults.standard.set(lowPowerLite, forKey: SwitchPreferences.lowPowerLiteKey) }
+    }
+
+    private(set) var lowPowerActive = ProcessInfo.processInfo.isLowPowerModeEnabled
+    private var powerToken: NSObjectProtocol?
+
+    var lite: Bool { lowPowerLite && lowPowerActive }
+    var effectiveGlassBase: GlassBase { lite && glassBase == .clear ? .frosted : glassBase }
+    var effectiveDisableAnimations: Bool { disableAnimations || lite }
+    var effectiveCaptureResolution: CaptureResolution { lite ? .low : captureResolution }
+
+    func watchPowerState() {
+        guard powerToken == nil else { return }
+        powerToken = NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.lowPowerActive = ProcessInfo.processInfo.isLowPowerModeEnabled
+                self.objectWillChange.send()
+            }
+        }
+    }
+
     @Published var currentDisplayOnly: Bool {
         didSet { UserDefaults.standard.set(currentDisplayOnly, forKey: SwitchPreferences.currentDisplayOnlyKey) }
     }
@@ -465,6 +488,7 @@ final class SwitchPreferences: ObservableObject {
     nonisolated static let tabWidgetShortcutKey = "switch.tabWidgetShortcut"
     nonisolated static let scrollSpeedKey = "switch.scrollSpeed"
     nonisolated static let titlePillsKey = "switch.titlePills"
+    nonisolated static let lowPowerLiteKey = "switch.lowPowerLite"
     nonisolated static let currentDisplayOnlyKey = "switch.currentDisplayOnly"
     nonisolated static let typeToFilterKey = "switch.typeToFilter"
     nonisolated static let vimNavigationKey = "switch.vimNavigation"
@@ -561,6 +585,7 @@ final class SwitchPreferences: ObservableObject {
         tabWidgetShortcut = UserDefaults.standard.read(SwitchPreferences.tabWidgetShortcutKey, default: true)
         scrollSpeed = min(max(UserDefaults.standard.read(SwitchPreferences.scrollSpeedKey, default: 1.8), 1), 4)
         titlePills = UserDefaults.standard.read(SwitchPreferences.titlePillsKey, default: true)
+        lowPowerLite = UserDefaults.standard.read(SwitchPreferences.lowPowerLiteKey, default: true)
         currentDisplayOnly = UserDefaults.standard.read(SwitchPreferences.currentDisplayOnlyKey, default: true)
         let inputModes = Self.storedInputModes()
         homeRowSelection = inputModes.homeRow

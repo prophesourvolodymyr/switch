@@ -103,7 +103,7 @@ struct TitlePill: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let animates = active && !reduceMotion && !prefs.disableAnimations
+        let animates = active && !reduceMotion && !prefs.effectiveDisableAnimations
         MarqueeText(active: animates) { label }
             .padding(.horizontal, prefs.titlePills ? 12 : 2)
             .frame(height: PickerLayout.tileTitleHeight)

@@ -142,6 +142,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.onboardingModel = PermissionStatusModel()
         self.hostService?.start()
         self.focusTracker = FocusTracker()
+        SwitchPreferences.shared.watchPowerState()
 
         NotificationCenter.default.addObserver(
             self, selector: #selector(handleCheckForUpdates),
@@ -187,6 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         }
+        armedWatchdog?.tolerance = 0.5
 
         NotificationCenter.default.addObserver(
             forName: .switchRecorderBegan, object: nil, queue: .main

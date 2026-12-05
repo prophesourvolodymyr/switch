@@ -22,7 +22,7 @@ struct LauncherStrip: View {
                     app: app,
                     focused: model.zone == .launcher && model.launcherSelected == index,
                     accent: prefs.accent.color,
-                    animated: !reduceMotion && !prefs.disableAnimations
+                    animated: !reduceMotion && !prefs.effectiveDisableAnimations
                 ) {
                     model.launch(app)
                 }
@@ -39,8 +39,8 @@ struct LauncherStrip: View {
                 tint: Color.black.opacity(0.10),
                 edge: .top,
                 readability: 0,
-                forceOpaque: prefs.glassBase == .solid,
-                frosted: prefs.glassBase == .frosted,
+                forceOpaque: prefs.effectiveGlassBase == .solid,
+                frosted: prefs.effectiveGlassBase == .frosted,
                 strength: 0.85
             )
         }

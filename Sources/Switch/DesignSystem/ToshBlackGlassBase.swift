@@ -24,8 +24,8 @@ struct ToshBlackGlassBase: View {
                 shape: shape,
                 hold: SwitchTheme.BlackGlass.windowHold,
                 featherEnd: SwitchTheme.BlackGlass.windowFeatherEnd,
-                forceOpaque: mode.isOpaque || prefs.glassBase == .solid,
-                frosted: prefs.glassBase == .frosted
+                forceOpaque: mode.isOpaque || prefs.effectiveGlassBase == .solid,
+                frosted: prefs.effectiveGlassBase == .frosted
             )
             if let accent {
                 RadialGradient(colors: [accent.opacity(0.10), .clear], center: .topTrailing, startRadius: 0, endRadius: 460)

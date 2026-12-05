@@ -22,7 +22,7 @@ struct PickerSearchBar: View {
     }
 
     private var countBadge: some View {
-        let animated = !prefs.disableAnimations && !reduceMotion
+        let animated = !prefs.effectiveDisableAnimations && !reduceMotion
         return Text("\(resultCount)")
             .font(.system(size: 19, weight: .heavy, design: .rounded))
             .monospacedDigit()
@@ -63,8 +63,8 @@ struct PickerSearchBar: View {
                 tint: Color.black.opacity(0.18),
                 edge: .bottom,
                 readability: 0,
-                forceOpaque: prefs.glassBase == .solid,
-                frosted: prefs.glassBase == .frosted,
+                forceOpaque: prefs.effectiveGlassBase == .solid,
+                frosted: prefs.effectiveGlassBase == .frosted,
                 strength: 0.62
             )
         }
@@ -79,7 +79,7 @@ struct TabStripBase: View {
     @ObservedObject private var prefs = SwitchPreferences.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var animated: Bool { !prefs.disableAnimations && !reduceMotion }
+    private var animated: Bool { !prefs.effectiveDisableAnimations && !reduceMotion }
 
     private var contextIcon: NSImage? {
         guard model.zone == .tabs, model.filterText.isEmpty, let window = model.currentWindow else { return nil }
@@ -107,8 +107,8 @@ struct TabStripBase: View {
                 tint: Color.black.opacity(0.10),
                 edge: .top,
                 readability: 0,
-                forceOpaque: prefs.glassBase == .solid,
-                frosted: prefs.glassBase == .frosted,
+                forceOpaque: prefs.effectiveGlassBase == .solid,
+                frosted: prefs.effectiveGlassBase == .frosted,
                 strength: 0.85
             )
         }

@@ -63,7 +63,34 @@ enum WindowFocuser {
 
         if UserDefaults.standard.bool(forKey: SwitchPreferences.moveCursorToWindowKey) { moveCursor(to: window.bounds) }
         WindowMRU.touch(window.id)
+        if window.isCrossSpace, let space = window.spaceID { verifySpace(of: window, space: space, generation: focusGen) }
         return raised || activated
+    }
+
+    private static func verifySpace(of window: WindowInfo, space: Int, generation: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+            guard generation == focusGen, !WindowEnumerator.isOnCurrentSpace(window.id) else { return }
+            switchToSpace(space)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                guard generation == focusGen else { return }
+                if let target = AXHelpers.element(pid: window.pid, wid: window.id) {
+                    raise(target, in: AXUIElementCreateApplication(window.pid))
+                }
+                cooperativeActivate(NSRunningApplication(processIdentifier: window.pid))
+            }
+        }
+    }
+
+    private static func switchToSpace(_ space: Int) {
+        let cid = CGSMainConnectionID()
+        guard let displays = CGSCopyManagedDisplaySpaces(cid)?.takeRetainedValue() as? [[String: Any]] else { return }
+        for display in displays {
+            let spaces = display["Spaces"] as? [[String: Any]] ?? []
+            guard spaces.contains(where: { ($0["ManagedSpaceID"] as? Int) == space }),
+                  let identifier = display["Display Identifier"] as? String else { continue }
+            CGSManagedDisplaySetCurrentSpace(cid, identifier as CFString, CGSSpaceID(space))
+            return
+        }
     }
 
     @discardableResult
@@ -214,22 +241,36 @@ enum AXHelpers {
     }
 
     // Element ids count up from 0 over the app's lifetime (~40µs per probe).
-    // ponytail: linear scan capped at 0.3s, misses windows created after
-    // ~7k other elements; walk in the background at launch if that bites.
+    // ponytail: linear scan capped by its budget, misses windows created after
+    // many other elements; warmWindows walks in the background when the picker opens.
     private static func scanForWindow(pid: pid_t, wid: CGWindowID, budget: TimeInterval = 0.3) -> AXUIElement? {
+        scan(pid: pid, wanting: [wid], budget: budget)[wid]
+    }
+
+    static func warmWindows(pid: pid_t, wids: Set<CGWindowID>, budget: TimeInterval) {
+        _ = scan(pid: pid, wanting: wids, budget: budget)
+    }
+
+    private static func scan(pid: pid_t, wanting wids: Set<CGWindowID>, budget: TimeInterval) -> [CGWindowID: AXUIElement] {
         var token = Data(count: 20)  // pid, 0, "coco", element id
         withUnsafeBytes(of: pid) { token.replaceSubrange(0..<4, with: $0) }
         withUnsafeBytes(of: UInt32(0x636f636f)) { token.replaceSubrange(8..<12, with: $0) }
         let deadline = Date().addingTimeInterval(budget)
+        var found: [CGWindowID: AXUIElement] = [:]
+        var seen = Set<CGWindowID>()
         var id: UInt64 = 0
-        while Date() < deadline {
+        while found.count < wids.count, Date() < deadline {
             withUnsafeBytes(of: id) { token.replaceSubrange(12..<20, with: $0) }
             id += 1
             guard let el = _AXUIElementCreateWithRemoteToken(token as CFData)?.takeRetainedValue() else { continue }
             AXUIElementSetMessagingTimeout(el, 0.1)
-            if windowID(of: el) == wid, attribute(kAXRoleAttribute, of: el) as? String == kAXWindowRole { return el }
+            guard let owner = windowID(of: el), !seen.contains(owner),
+                  attribute(kAXRoleAttribute, of: el) as? String == kAXWindowRole else { continue }
+            seen.insert(owner)
+            if AXWindowCache.element(for: owner) == nil { AXWindowCache.store(el, for: owner) }
+            if wids.contains(owner) { found[owner] = el }
         }
-        return nil
+        return found
     }
 
     static func windowList(of appAX: AXUIElement) -> [AXUIElement] {

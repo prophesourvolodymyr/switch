@@ -38,7 +38,7 @@ extension SwitchModel {
             return
         }
         guard searchBarReserved else { return }
-        guard !SwitchPreferences.shared.disableAnimations, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+        guard !SwitchPreferences.shared.effectiveDisableAnimations, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             searchBarReserved = false
             return
         }

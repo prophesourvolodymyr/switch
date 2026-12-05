@@ -10,7 +10,7 @@ struct TabWidgetGrid: View {
     @State private var selectionFromMouse = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var animationsEnabled: Bool { !prefs.disableAnimations && !reduceMotion }
+    private var animationsEnabled: Bool { !prefs.effectiveDisableAnimations && !reduceMotion }
 
     private func animation(_ value: Animation) -> Animation? {
         animationsEnabled ? value : nil

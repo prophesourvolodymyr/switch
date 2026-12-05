@@ -103,7 +103,7 @@ final class SwitcherWindow: NSPanel, NSWindowDelegate {
     private var widgetOn: Bool { SwitchPreferences.shared.widgetMode }
 
     private var reducesMotion: Bool {
-        SwitchPreferences.shared.disableAnimations || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        SwitchPreferences.shared.effectiveDisableAnimations || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 
     private var launcherReserve: CGFloat {
