@@ -80,7 +80,7 @@ final class ControlHostService: ObservableObject {
             clock: clock
         ))
         self.defaultControlAdapter = defaultControlAdapter ?? DefaultControlHostAdapter(clock: clock)
-        self.deckHub = DeckHostHub(features: deckFeatures ?? DeckRegistry.all.compactMap { $0.hostFeature?() })
+        self.deckHub = DeckHostHub(features: deckFeatures ?? (DeckRegistry.all.compactMap { $0.hostFeature?() } + [WakeHostFeature()]))
         self.defaults = defaults
         self.terminalControlEnabled = defaults.bool(forKey: Self.terminalControlKey)
         self.snapshot = nil

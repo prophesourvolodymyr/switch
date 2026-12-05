@@ -93,6 +93,7 @@
 		DC089D11AECCE39CA26821ED /* WindowFocuser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CC13B37B1C3C3C55EFC19DA /* WindowFocuser.swift */; };
 		E030638AB98AF2042DA6EA51 /* AboutSettingsContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ED508D5CDFC28AB03D881A7 /* AboutSettingsContent.swift */; };
 		E078BA5794B8778F4386BBB1 /* SwitcherWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DC0ECB33B8D16592ABC40D0 /* SwitcherWindow.swift */; };
+		E2F4EA4B9F0335D2042E48D3 /* WakeHostFeature.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AA788F870A5EF7601F29FDA /* WakeHostFeature.swift */; };
 		E702047DAD49D78A2518A54B /* SettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC0E425AEE18F75013898E8 /* SettingsModel.swift */; };
 		E79102D20214C97813737EDF /* PickerTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = F77E2433255C984BF92118AD /* PickerTab.swift */; };
 		E95DDBDD5850E11B86E4AAF4 /* PickerGridLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40C2AB8DF3874D4E05D879C2 /* PickerGridLayout.swift */; };
@@ -154,6 +155,7 @@
 		43BFB92E10BB87ABED7CDDB1 /* SwitchTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwitchTheme.swift; sourceTree = "<group>"; };
 		44C063786609B14B2F38F1F8 /* SwitchModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwitchModel.swift; sourceTree = "<group>"; };
 		4714327F67C42288C9AE07C9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		4AA788F870A5EF7601F29FDA /* WakeHostFeature.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeHostFeature.swift; sourceTree = "<group>"; };
 		4CC13B37B1C3C3C55EFC19DA /* WindowFocuser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowFocuser.swift; sourceTree = "<group>"; };
 		4D3BF2012622DF83349852FC /* LivePreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LivePreview.swift; sourceTree = "<group>"; };
 		4ED508D5CDFC28AB03D881A7 /* AboutSettingsContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutSettingsContent.swift; sourceTree = "<group>"; };
@@ -324,6 +326,7 @@
 				2665AD0EF26DAE5388C2FDA3 /* TabImageCache.swift */,
 				6F803B1FEA4B2380DF4602CE /* TabWidgetView.swift */,
 				F1CED7A5955E33B9AB728E58 /* VisualEffectBackdrop.swift */,
+				4AA788F870A5EF7601F29FDA /* WakeHostFeature.swift */,
 				1A95FDFE8787FA5496E162E5 /* WindowEnumerator.swift */,
 				4CC13B37B1C3C3C55EFC19DA /* WindowFocuser.swift */,
 				3C9488339A819D27C7823C47 /* WindowMRU.swift */,
@@ -648,6 +651,7 @@
 				F9E63E8E5A9A145521F2EF13 /* ToshSurfaceMode.swift in Sources */,
 				8928565A528CF37BD01581EF /* ToshTrafficLights.swift in Sources */,
 				94BBE8FAC39D8F47CC222EF1 /* VisualEffectBackdrop.swift in Sources */,
+				E2F4EA4B9F0335D2042E48D3 /* WakeHostFeature.swift in Sources */,
 				56F21F42E5091AC4760B5FF4 /* WindowEnumerator.swift in Sources */,
 				DC089D11AECCE39CA26821ED /* WindowFocuser.swift in Sources */,
 				B51D8A5A28405FA51CBCDADB /* WindowMRU.swift in Sources */,

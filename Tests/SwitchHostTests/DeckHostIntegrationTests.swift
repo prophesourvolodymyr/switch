@@ -155,3 +155,39 @@ private func XCTUnwrapAsync<T>(_ value: @autoclosure () async throws -> T?, file
     }
     return unwrapped
 }
+
+@MainActor
+final class WakeHostFeatureTests: XCTestCase {
+    func testInfoListsAtMostFourInterfacesWithTheirAddresses() async throws {
+        let interfaces = (0..<6).map { WakeInterface(name: "en\($0)", mac: "aa:bb:cc:dd:ee:0\($0)", broadcast: "192.168.\($0).255") }
+        let feature = WakeHostFeature(interfaces: { interfaces })
+
+        let answer = try await feature.perform(action: "info", input: .null)
+
+        let entries = try XCTUnwrap(answer["interfaces"]?.arrayValue)
+        XCTAssertEqual(entries.count, 4)
+        XCTAssertEqual(entries[0]["mac"]?.stringValue, "aa:bb:cc:dd:ee:00")
+        XCTAssertEqual(entries[0]["broadcast"]?.stringValue, "192.168.0.255")
+    }
+
+    func testAnyOtherActionIsRejected() async {
+        let feature = WakeHostFeature(interfaces: { [] })
+        do {
+            _ = try await feature.perform(action: "reboot", input: .null)
+            XCTFail("expected a rejection")
+        } catch {
+            XCTAssertEqual((error as? CoreError)?.code, .invalidInput)
+        }
+    }
+
+    func testHostRegistersTheWakeCapabilityByDefault() {
+        let secrets = InMemorySecretStore()
+        let service = ControlHostService(
+            secretStore: secrets,
+            settingsBridge: SettingsStoreBridge(store: InMemoryVersionedSettingsStore(), secrets: secrets),
+            clock: FixedClock(Timestamp(millisecondsSince1970: 1_700_000_000_000)),
+            defaults: UserDefaults(suiteName: "wake-host-\(UUID().uuidString)")!
+        )
+        XCTAssertNotNil(service.capabilityRegistry.capability(try! DeckTopic.capabilityID(forFeature: "wake")))
+    }
+}
