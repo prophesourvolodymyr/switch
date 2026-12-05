@@ -76,7 +76,17 @@ enum BrowserWindowMatcher {
 
     private static func titleMatches(_ windowTitle: String, _ scripted: String) -> Bool {
         guard !windowTitle.isEmpty else { return false }
-        return windowTitle == scripted || windowTitle.hasPrefix(scripted) || scripted.hasPrefix(windowTitle) || windowTitle.contains(scripted)
+        if windowTitle == scripted || windowTitle.hasPrefix(scripted) || scripted.hasPrefix(windowTitle) || windowTitle.contains(scripted) {
+            return true
+        }
+        var stem = windowTitle
+        if stem.hasSuffix("…") { stem.removeLast() }
+        stem = stem.trimmingCharacters(in: .whitespaces)
+        guard stem.count >= 6 else { return false }
+        if scripted.hasPrefix(stem) { return true }
+        guard let colon = stem.range(of: ": ") else { return false }
+        let tail = String(stem[colon.upperBound...])
+        return tail.count >= 6 && scripted.hasPrefix(tail)
     }
 }
 

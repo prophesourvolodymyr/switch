@@ -82,6 +82,33 @@ final class PickerSectionsTests: XCTestCase {
         XCTAssertEqual(sections.first?.range.lowerBound, 0)
         XCTAssertEqual(sections.last?.range.upperBound, remaining.count)
     }
+
+    func testAWorkspaceWhoseWindowsAreAllRecentStillKeepsItsPlaceInTheOrder() {
+        let ordered = [
+            window(1, "A", space: 2), window(2, "B", space: 2),
+            window(3, "C", space: 1), window(4, "D", space: 3), window(5, "E", space: 1),
+        ]
+        let result = PickerGrouping.arrange(ordered, recentCount: 2, spaces: spaces)
+        let sections = PickerSections.grouped(result.windows, keys: result.keys, order: result.order)
+
+        XCTAssertEqual(result.windows.map(\.id), [1, 2, 3, 5, 4])
+        XCTAssertEqual(sections.map(\.key.title), [nil, "Workspace 2", "Workspace 1", "Workspace 3"])
+        XCTAssertEqual(sections.map(\.range), [0..<2, 2..<2, 2..<4, 4..<5])
+        XCTAssertEqual(sections[1].key.detail, "In Recent")
+        XCTAssertEqual(sections[1].key.icon, .workspace(isCurrent: true))
+    }
+
+    func testClosingTheLastWindowOfAWorkspaceDropsItsHeaderInsteadOfLeavingAnEmptyOne() {
+        let ordered = [
+            window(1, "A", space: 2), window(2, "B", space: 2),
+            window(3, "C", space: 1), window(4, "D", space: 3), window(5, "E", space: 1),
+        ]
+        let result = PickerGrouping.arrange(ordered, recentCount: 2, spaces: spaces)
+        let remaining = result.windows.filter { $0.id != 4 }
+        let sections = PickerSections.grouped(remaining, keys: result.keys, order: result.order)
+
+        XCTAssertEqual(sections.map(\.key.title), [nil, "Workspace 2", "Workspace 1"])
+    }
 }
 
 final class PickerGridLayoutTests: XCTestCase {
@@ -185,6 +212,38 @@ final class PickerGridLayoutTests: XCTestCase {
         XCTAssertEqual(
             PickerListMetrics.fittedHeight(rowCount: 3, sections: sections, rowHeight: 44, rowGap: 4, maxRows: 10, limit: 150),
             144,
+            accuracy: 0.001
+        )
+    }
+
+    func testAHeaderOnlySectionStillGetsItsHeaderBetweenItsNeighbours() {
+        let placeholder = PickerSectionKey(id: "in-recent:2", title: "Workspace 2", detail: "In Recent", icon: .workspace(isCurrent: true), placeholder: true)
+        let sections = [
+            PickerSection(key: .recent, range: 0..<2),
+            PickerSection(key: placeholder, range: 2..<2),
+            PickerSection(key: key("one", title: "Workspace 1"), range: 2..<4),
+        ]
+        let inputs = (0..<4).map { _ in BentoInput(windowSize: CGSize(width: 900, height: 700), weight: 1) }
+        let layout = PickerGridLayout.make(inputs: inputs, sections: sections, config: config, style: .bento)
+
+        XCTAssertEqual(layout.frames.count, 4)
+        XCTAssertEqual(layout.headers.map(\.section), [1, 2])
+        let recentBottom = layout.frames[0..<2].map(\.maxY).max() ?? 0
+        XCTAssertEqual(layout.headers[0].frame.minY, recentBottom + PickerGridLayout.sectionGap, accuracy: 0.001)
+        XCTAssertEqual(layout.headers[1].frame.minY, layout.headers[0].frame.maxY + PickerGridLayout.sectionGap, accuracy: 0.001)
+        XCTAssertEqual(layout.frames[2].minY, layout.headers[1].frame.maxY + PickerGridLayout.headerGap, accuracy: 0.001)
+    }
+
+    func testListHeightCountsAHeaderOnlySection() {
+        let placeholder = PickerSectionKey(id: "in-recent:2", title: "Workspace 2", detail: "In Recent", icon: .workspace(isCurrent: true), placeholder: true)
+        let sections = [
+            PickerSection(key: .recent, range: 0..<1),
+            PickerSection(key: placeholder, range: 1..<1),
+            PickerSection(key: key("one", title: "Workspace 1"), range: 1..<3),
+        ]
+        XCTAssertEqual(
+            PickerListMetrics.fittedHeight(rowCount: 3, sections: sections, rowHeight: 44, rowGap: 4, maxRows: 10, limit: 1000),
+            244,
             accuracy: 0.001
         )
     }

@@ -10,6 +10,8 @@ struct PickerTab: Identifiable, Equatable {
     let title: String
     let detail: String?
     let appName: String
+    let bundleID: String?
+    let pid: pid_t
     let isCurrent: Bool
     let symbol: String
     let source: Source
@@ -19,7 +21,9 @@ struct PickerTab: Identifiable, Equatable {
         title = tab.title
         detail = tab.url
         appName = tab.browserName
-        isCurrent = false
+        bundleID = tab.bundleID
+        pid = 0
+        isCurrent = tab.isActive
         symbol = "globe"
         source = .browser(tab)
     }
@@ -29,6 +33,8 @@ struct PickerTab: Identifiable, Equatable {
         title = tab.title
         detail = tab.detail
         appName = window.appName
+        bundleID = window.bundleID
+        pid = window.pid
         isCurrent = tab.isSelected
         symbol = Self.terminalBundles.contains(window.bundleID ?? "") ? "terminal" : "rectangle.topthird.inset.filled"
         source = .app(tab: tab, window: window)

@@ -173,7 +173,7 @@ enum WindowEnumerator {
         }
         let annotatedAll = annotateAndPrune(marked, ax: ax, axPIDs: axPIDs, cid: cid, metadata: metadata, stageManager: sweep.stageManager, titlesReliable: titlesReliable)
         // After annotateAndPrune on purpose: ghost detection keys on the CG title (#111).
-        let titledActive = backfillTitles(active, from: ax.titles)
+        let titledActive = backfillTitles(active, from: ax.titles).map { annotateActive($0, cid: cid, metadata: metadata) }
         let fullscreenDupes = fullscreenDuplicates(annotatedAll, axBacked: ax.axBacked)
         let titledAll = backfillTitles(annotatedAll, from: ax.titles).filter { !fullscreenDupes.contains($0.id) }
         let onScreenIDs = Set(onScreen.map(\.id))
@@ -282,6 +282,15 @@ enum WindowEnumerator {
         w.spaceID = sid
         w.spaceLabel = info?.label
         w.isFullscreenSpace = info?.isFullscreen ?? false
+    }
+
+    private static func annotateActive(_ window: WindowInfo, cid: CGSConnectionID, metadata: SpaceMetadata) -> WindowInfo {
+        guard window.spaceID == nil else { return window }
+        let claimed = spaces(of: window.id, cid: cid)
+        let ordered = claimed.filter(metadata.currentSpaces.contains) + claimed.filter { !metadata.currentSpaces.contains($0) }
+        var out = window
+        annotateSpace(&out, spaces: ordered, metadata: metadata)
+        return out
     }
 
     // Drop orphaned on-screen entries: no live AX window and no Space. Real windows always have a Space.

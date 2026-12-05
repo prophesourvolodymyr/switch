@@ -27,6 +27,32 @@ extension SwitchModel {
         refilterTabCards()
         refreshLevelTabs()
         scheduleTabIndex()
+        updateSearchReserve()
+    }
+
+    func updateSearchReserve() {
+        searchReserveWork?.cancel()
+        searchReserveWork = nil
+        if showsSearchBar {
+            if !searchBarReserved { searchBarReserved = true }
+            return
+        }
+        guard searchBarReserved else { return }
+        guard !SwitchPreferences.shared.disableAnimations, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            searchBarReserved = false
+            return
+        }
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated { self?.searchBarReserved = false }
+        }
+        searchReserveWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.34, execute: work)
+    }
+
+    func resetSearchReserve() {
+        searchReserveWork?.cancel()
+        searchReserveWork = nil
+        if searchBarReserved { searchBarReserved = false }
     }
 
     func resetTabs() {
@@ -126,7 +152,17 @@ extension SwitchModel {
             let pid = window.pid
             let bundleID = window.bundleID
             let windowID = window.id
-            DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.08) {
+            let crossSpace = window.isCrossSpace
+            DispatchQueue.global(qos: .userInitiated).async {
+                if crossSpace {
+                    let deadline = Date().addingTimeInterval(1.2)
+                    while !WindowEnumerator.isOnCurrentSpace(windowID), Date() < deadline {
+                        Thread.sleep(forTimeInterval: 0.06)
+                    }
+                    Thread.sleep(forTimeInterval: 0.1)
+                } else {
+                    Thread.sleep(forTimeInterval: 0.08)
+                }
                 _ = AppTabs.select(appTab, pid: pid, bundleID: bundleID, windowID: windowID)
             }
         }

@@ -67,10 +67,41 @@ final class TabWidgetTests: XCTestCase {
         XCTAssertEqual(active[30]?.key, "t-spec")
     }
 
+    func testDiaWindowsWithAProfilePrefixAndAnEllipsisStillMatchTheirScriptNames() {
+        let work = window(40, "Dia", bundle: "company.thebrowser.dia", space: 1, title: "Work: Excalidraw Whitebo…")
+        let home = window(41, "Dia", bundle: "company.thebrowser.dia", space: 1, title: "Home: Weekend plans")
+        let tabs = [
+            BrowserTab(id: "dia:1:1", browserName: "Dia", bundleID: "company.thebrowser.dia", windowIndex: 1, tabIndex: 1, title: "Excalidraw Whiteboard", url: "https://excalidraw.com/", key: "a", isActive: true, windowName: "Excalidraw Whiteboard", windowBounds: nil),
+            BrowserTab(id: "dia:2:1", browserName: "Dia", bundleID: "company.thebrowser.dia", windowIndex: 2, tabIndex: 1, title: "Weekend plans", url: "https://plans.example.com/", key: "b", isActive: true, windowName: "Weekend plans", windowBounds: nil),
+        ]
+        let matches = BrowserWindowMatcher.match(windows: [work, home], tabs: tabs)
+
+        XCTAssertEqual(matches["company.thebrowser.dia:1"]?.id, 40)
+        XCTAssertEqual(matches["company.thebrowser.dia:2"]?.id, 41)
+    }
+
     func testScriptBoundsBecomeARectAndGarbageIsRejected() {
         XCTAssertEqual(BrowserTabs.bounds(from: "10,20,1010,820"), CGRect(x: 10, y: 20, width: 1000, height: 800))
         XCTAssertNil(BrowserTabs.bounds(from: ""))
         XCTAssertNil(BrowserTabs.bounds(from: "0,0,0,0"))
+    }
+
+    func testScriptRowsBecomeBrowserTabsWithTheirFields() {
+        let row = ["2", "5", "Inbox", "https://mail.example.com/", "tab-5", "true", "Mail", "100,100,1000,800"].joined(separator: "\t")
+        let tab = BrowserTabs.parse(row, name: "Dia", bundleID: "company.thebrowser.dia")
+
+        XCTAssertEqual(tab?.windowIndex, 2)
+        XCTAssertEqual(tab?.tabIndex, 5)
+        XCTAssertEqual(tab?.title, "Inbox")
+        XCTAssertEqual(tab?.key, "tab-5")
+        XCTAssertEqual(tab?.isActive, true)
+        XCTAssertEqual(tab?.windowBounds, CGRect(x: 100, y: 100, width: 900, height: 700))
+    }
+
+    func testAnUntitledTabShowsItsAddressAndARowWithoutSeparatorsIsRejected() {
+        let untitled = ["1", "3", "", "https://a.example.com/", "k", "false", "", ""].joined(separator: "\t")
+        XCTAssertEqual(BrowserTabs.parse(untitled, name: "Brave Browser", bundleID: "com.brave.Browser")?.title, "https://a.example.com/")
+        XCTAssertNil(BrowserTabs.parse("1tab3tabInboxtabhttps://x", name: "Brave Browser", bundleID: "com.brave.Browser"))
     }
 }
 

@@ -25,7 +25,12 @@ enum BrowserTabs {
     private enum Kind {
         case safari
         case chromium
-        case activeTab(selectVerb: String)
+        case activeTab(SelectStyle)
+    }
+
+    private enum SelectStyle {
+        case focusCommand
+        case tabSelect
     }
 
     private struct Browser {
@@ -60,11 +65,22 @@ enum BrowserTabs {
                     set index of window \(window) to 1
                 end tell
                 """
-            case .activeTab(let verb):
+            case .activeTab(.focusCommand):
                 """
                 tell application "\(processName)"
                     activate
-                    \(verb) tab \(tab) of window \(window)
+                    focus tab \(tab) of window \(window)
+                end tell
+                """
+            case .activeTab(.tabSelect):
+                """
+                tell application "\(processName)"
+                    activate
+                    tell window \(window)
+                        tell tab \(tab)
+                            select
+                        end tell
+                    end tell
                 end tell
                 """
             }
@@ -74,8 +90,8 @@ enum BrowserTabs {
     private static let browsers = [
         Browser(name: "Safari", bundleID: "com.apple.Safari", processName: "Safari", kind: .safari),
         Browser(name: "Google Chrome", bundleID: "com.google.Chrome", processName: "Google Chrome", kind: .chromium),
-        Browser(name: "Arc", bundleID: "company.thebrowser.Browser", processName: "Arc", kind: .activeTab(selectVerb: "select")),
-        Browser(name: "Dia", bundleID: "company.thebrowser.dia", processName: "Dia", kind: .activeTab(selectVerb: "focus")),
+        Browser(name: "Arc", bundleID: "company.thebrowser.Browser", processName: "Arc", kind: .activeTab(.tabSelect)),
+        Browser(name: "Dia", bundleID: "company.thebrowser.dia", processName: "Dia", kind: .activeTab(.focusCommand)),
         Browser(name: "Brave Browser", bundleID: "com.brave.Browser", processName: "Brave Browser", kind: .chromium),
         Browser(name: "Microsoft Edge", bundleID: "com.microsoft.edgemac", processName: "Microsoft Edge", kind: .chromium),
         Browser(name: "Vivaldi", bundleID: "com.vivaldi.Vivaldi", processName: "Vivaldi", kind: .chromium)
@@ -85,26 +101,30 @@ enum BrowserTabs {
         browsers.contains { $0.bundleID == bundleID }
     }
 
-    static func snapshot() -> [BrowserTab] {
+    static func runningBundleIDs() -> Set<String> {
+        Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+    }
+
+    static func snapshot(running: Set<String>) -> [BrowserTab] {
         browsers.flatMap { browser in
-            guard !NSRunningApplication.runningApplications(withBundleIdentifier: browser.bundleID).isEmpty else { return [BrowserTab]() }
-            return (run(script: browser.listScript) ?? []).compactMap { parse($0, browser: browser) }
+            guard running.contains(browser.bundleID) else { return [BrowserTab]() }
+            return (run(script: browser.listScript) ?? []).compactMap { parse($0, name: browser.name, bundleID: browser.bundleID) }
         }
     }
 
-    private static func parse(_ line: String, browser: Browser) -> BrowserTab? {
+    static func parse(_ line: String, name: String, bundleID: String) -> BrowserTab? {
         let fields = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
         guard fields.count >= 4,
               let windowIndex = Int(fields[0]),
-              let tabIndex = Int(fields[1]),
-              !fields[2].isEmpty else { return nil }
+              let tabIndex = Int(fields[1]) else { return nil }
+        let title = fields[2].isEmpty ? (fields[3].isEmpty ? "Untitled" : fields[3]) : fields[2]
         var tab = BrowserTab(
-            id: "\(browser.bundleID):\(windowIndex):\(tabIndex)",
-            browserName: browser.name,
-            bundleID: browser.bundleID,
+            id: "\(bundleID):\(windowIndex):\(tabIndex)",
+            browserName: name,
+            bundleID: bundleID,
             windowIndex: windowIndex,
             tabIndex: tabIndex,
-            title: fields[2],
+            title: title,
             url: fields[3]
         )
         if fields.count > 4 { tab.key = fields[4] }
@@ -131,8 +151,9 @@ enum BrowserTabs {
         if inFlight { lock.unlock(); return }
         inFlight = true
         lock.unlock()
+        let running = runningBundleIDs()
         DispatchQueue.global(qos: .userInitiated).async {
-            let tabs = snapshot()
+            let tabs = snapshot(running: running)
             lock.lock()
             let handler = latest
             latest = nil
@@ -149,8 +170,10 @@ enum BrowserTabs {
     }
 
     static let safariScript = """
+    set tb to ASCII character 9
+    set nl to ASCII character 10
+    set output to ""
     tell application "Safari"
-        set output to ""
         repeat with w from 1 to (count of windows)
             set winRef to window w
             set winName to ""
@@ -169,27 +192,37 @@ enum BrowserTabs {
             try
                 set activeIndex to index of current tab of winRef
             end try
-            repeat with t from 1 to (count of tabs of winRef)
-                set tabRef to item t of tabs of winRef
+            set titleList to {}
+            set urlList to {}
+            try
+                set titleList to name of tabs of winRef
+            end try
+            try
+                set urlList to URL of tabs of winRef
+            end try
+            set boundsText to "" & (item 1 of b) & "," & (item 2 of b) & "," & (item 3 of b) & "," & (item 4 of b)
+            repeat with t from 1 to (count of titleList)
                 set ttl to ""
                 try
-                    set ttl to (name of tabRef) as text
+                    set ttl to (item t of titleList) as text
                 end try
                 set u to ""
                 try
-                    set u to (URL of tabRef) as text
+                    set u to (item t of urlList) as text
                 end try
-                set output to output & w & tab & t & tab & ttl & tab & u & tab & winID & "|" & u & tab & ((activeIndex is t) as text) & tab & winName & tab & (item 1 of b) & "," & (item 2 of b) & "," & (item 3 of b) & "," & (item 4 of b) & return
+                set output to output & w & tb & t & tb & ttl & tb & u & tb & winID & "|" & u & tb & ((activeIndex is t) as text) & tb & winName & tb & boundsText & nl
             end repeat
         end repeat
-        return output
     end tell
+    return output
     """
 
     static func chromiumScript(name: String) -> String {
         """
+        set tb to ASCII character 9
+        set nl to ASCII character 10
+        set output to ""
         tell application "\(name)"
-            set output to ""
             repeat with w from 1 to (count of windows)
                 set winRef to window w
                 set winName to ""
@@ -204,32 +237,46 @@ enum BrowserTabs {
                 try
                     set activeIndex to active tab index of winRef
                 end try
-                repeat with t from 1 to (count of tabs of winRef)
-                    set tabRef to item t of tabs of winRef
-                    set tabKey to ""
-                    try
-                        set tabKey to (id of tabRef) as text
-                    end try
+                set titleList to {}
+                set urlList to {}
+                set keyList to {}
+                try
+                    set titleList to title of tabs of winRef
+                end try
+                try
+                    set urlList to URL of tabs of winRef
+                end try
+                try
+                    set keyList to id of tabs of winRef
+                end try
+                set boundsText to "" & (item 1 of b) & "," & (item 2 of b) & "," & (item 3 of b) & "," & (item 4 of b)
+                repeat with t from 1 to (count of titleList)
                     set ttl to ""
                     try
-                        set ttl to (title of tabRef) as text
+                        set ttl to (item t of titleList) as text
                     end try
                     set u to ""
                     try
-                        set u to (URL of tabRef) as text
+                        set u to (item t of urlList) as text
                     end try
-                    set output to output & w & tab & t & tab & ttl & tab & u & tab & tabKey & tab & ((activeIndex is t) as text) & tab & winName & tab & (item 1 of b) & "," & (item 2 of b) & "," & (item 3 of b) & "," & (item 4 of b) & return
+                    set k to ""
+                    try
+                        set k to (item t of keyList) as text
+                    end try
+                    set output to output & w & tb & t & tb & ttl & tb & u & tb & k & tb & ((activeIndex is t) as text) & tb & winName & tb & boundsText & nl
                 end repeat
             end repeat
-            return output
         end tell
+        return output
         """
     }
 
     static func activeTabScript(name: String) -> String {
         """
+        set tb to ASCII character 9
+        set nl to ASCII character 10
+        set output to ""
         tell application "\(name)"
-            set output to ""
             repeat with w from 1 to (count of windows)
                 set winRef to window w
                 set winName to ""
@@ -240,25 +287,36 @@ enum BrowserTabs {
                 try
                     set activeKey to (id of active tab of winRef) as text
                 end try
-                repeat with t from 1 to (count of tabs of winRef)
-                    set tabRef to item t of tabs of winRef
-                    set tabKey to ""
-                    try
-                        set tabKey to (id of tabRef) as text
-                    end try
+                set titleList to {}
+                set urlList to {}
+                set keyList to {}
+                try
+                    set titleList to title of tabs of winRef
+                end try
+                try
+                    set urlList to URL of tabs of winRef
+                end try
+                try
+                    set keyList to id of tabs of winRef
+                end try
+                repeat with t from 1 to (count of titleList)
                     set ttl to ""
                     try
-                        set ttl to (title of tabRef) as text
+                        set ttl to (item t of titleList) as text
                     end try
                     set u to ""
                     try
-                        set u to (URL of tabRef) as text
+                        set u to (item t of urlList) as text
                     end try
-                    set output to output & w & tab & t & tab & ttl & tab & u & tab & tabKey & tab & ((tabKey is activeKey) as text) & tab & winName & tab & "" & return
+                    set k to ""
+                    try
+                        set k to (item t of keyList) as text
+                    end try
+                    set output to output & w & tb & t & tb & ttl & tb & u & tb & k & tb & ((k is activeKey) as text) & tb & winName & tb & "" & nl
                 end repeat
             end repeat
-            return output
         end tell
+        return output
         """
     }
 
@@ -273,7 +331,7 @@ enum BrowserTabs {
             try process.run()
             // A browser with hundreds of tabs can take seconds; never wait more than a few.
             let killer = DispatchWorkItem { if process.isRunning { process.terminate() } }
-            DispatchQueue.global().asyncAfter(deadline: .now() + 3, execute: killer)
+            DispatchQueue.global().asyncAfter(deadline: .now() + 5, execute: killer)
             // Drain before waiting: output past the pipe buffer would otherwise block osascript forever.
             let data = output.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()

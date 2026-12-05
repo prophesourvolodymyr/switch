@@ -16,6 +16,9 @@ final class SwitchModel: ObservableObject {
     private(set) var filteredWindows: [WindowInfo] = []
     private(set) var sections: [PickerSection] = []
     var sectionKeys: [CGWindowID: PickerSectionKey] = [:]
+    var sectionOrder: [PickerSectionKey] = []
+    @Published var searchBarReserved = false
+    var searchReserveWork: DispatchWorkItem?
     @Published var panelSize = CGSize(width: 880, height: 560)
     /// Effective sticky for this invocation: global pref or a dedicated sticky binding (#131).
     @Published var stickySession = false
@@ -94,7 +97,7 @@ final class SwitchModel: ObservableObject {
         guard !q.isEmpty else {
             filteredWindows = windows
             let grouped = !sectionKeys.isEmpty && mode != .spaces && !SwitchPreferences.shared.widgetMode
-            sections = grouped ? PickerSections.runs(windows) { sectionKeys[$0.id] } : []
+            sections = grouped ? PickerSections.grouped(windows, keys: sectionKeys, order: sectionOrder) : []
             return
         }
         sections = []
@@ -177,12 +180,13 @@ final class SwitchModel: ObservableObject {
         armReverse = style.reverse
         quitPIDs.removeAll()
         filterText = ""
+        resetSearchReserve()
         zone = .windows
         launcherSelected = 0
         launcherApps = LauncherCatalog.apps(for: SwitchPreferences.shared.launcherBundleIDs)
         resetTabs()
         resetTabWidget()
-        let runningBrowsers = Set(browserTabs.map(\.bundleID).filter { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty })
+        let runningBrowsers = BrowserTabs.runningBundleIDs()
         browserTabs = browserTabs.filter { runningBrowsers.contains($0.bundleID) }
         refreshBrowserTabs(for: gen)
         pointerWindowID = nil
@@ -222,6 +226,7 @@ final class SwitchModel: ObservableObject {
 
         let final: [WindowInfo]
         var keys: [CGWindowID: PickerSectionKey] = [:]
+        var order: [PickerSectionKey] = []
         if mode == .spaces {
             let active = Int(CGSGetActiveSpace(CGSMainConnectionID()))
             final = snapshot.windows.spaceRepresentatives.map { rep in
@@ -233,9 +238,11 @@ final class SwitchModel: ObservableObject {
             let arranged = arrange(buildWindowList(from: snapshot.windows))
             final = arranged.windows
             keys = arranged.keys
+            order = arranged.order
         }
-        let changed = final != windows || keys != sectionKeys
+        let changed = final != windows || keys != sectionKeys || order != sectionOrder
         if changed {
+            sectionOrder = order
             sectionKeys = keys
             windows = final
         }

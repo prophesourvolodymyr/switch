@@ -56,7 +56,11 @@ enum AppTabs {
         case .kitty:
             return KittyTabs.select(tab, pid: pid)
         case .accessibility:
-            return AccessibilityTabs.select(tab, pid: pid, windowID: windowID)
+            for attempt in 0..<5 {
+                if attempt > 0 { Thread.sleep(forTimeInterval: 0.12) }
+                if AccessibilityTabs.select(tab, pid: pid, windowID: windowID) { return true }
+            }
+            return false
         }
     }
 
@@ -412,8 +416,7 @@ enum AppTabs {
         }
 
         private static func window(pid: pid_t, windowID: CGWindowID) -> AXUIElement? {
-            elements(AXUIElementCreateApplication(pid), kAXWindowsAttribute as String)
-                .first { cgWindowID($0) == windowID }
+            AXHelpers.element(pid: pid, wid: windowID)
         }
 
         private static func tabButtons(in window: AXUIElement) -> [AXUIElement] {
@@ -422,10 +425,11 @@ enum AppTabs {
         }
 
         private static func tabGroup(in element: AXUIElement, depth: Int) -> AXUIElement? {
-            if role(element) == kAXTabGroupRole as String { return element }
-            guard depth > 0 else { return nil }
-            for child in elements(element, kAXChildrenAttribute as String) {
-                if let group = tabGroup(in: child, depth: depth - 1) { return group }
+            var level = [element]
+            for _ in 0...depth {
+                if let group = level.first(where: { role($0) == kAXTabGroupRole as String }) { return group }
+                level = level.flatMap { elements($0, kAXChildrenAttribute as String) }
+                if level.isEmpty { return nil }
             }
             return nil
         }

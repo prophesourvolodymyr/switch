@@ -92,17 +92,25 @@ extension SwitchModel {
     }
 
     func tabGridLayout(contentWidth: CGFloat, columns: Int) -> PickerGridLayout {
+        tabGridLayout(cards: filteredTabCards, sections: tabCardSections, contentWidth: contentWidth, columns: columns)
+    }
+
+    func unfilteredTabGridLayout(contentWidth: CGFloat, columns: Int) -> PickerGridLayout {
+        tabGridLayout(cards: tabCards, sections: PickerSections.runs(tabCards) { $0.section }, contentWidth: contentWidth, columns: columns)
+    }
+
+    private func tabGridLayout(cards: [TabCard], sections: [PickerSection], contentWidth: CGFloat, columns: Int) -> PickerGridLayout {
         let baseHeight = CGFloat(max(SwitchPreferences.shared.thumbnailHeight, 150))
         var hasher = Hasher()
         hasher.combine(contentWidth)
         hasher.combine(columns)
         hasher.combine(baseHeight)
-        for section in tabCardSections {
+        for section in sections {
             hasher.combine(section.key.id)
             hasher.combine(section.range.lowerBound)
             hasher.combine(section.range.upperBound)
         }
-        for card in filteredTabCards {
+        for card in cards {
             hasher.combine(card.id)
             hasher.combine(card.aspect.width)
             hasher.combine(card.aspect.height)
@@ -118,8 +126,8 @@ extension SwitchModel {
             chromeHeight: PickerLayout.tileExtraHeight
         )
         let layout = PickerGridLayout.make(
-            inputs: filteredTabCards.map { BentoInput(windowSize: $0.aspect, weight: 1) },
-            sections: tabCardSections,
+            inputs: cards.map { BentoInput(windowSize: $0.aspect, weight: 1) },
+            sections: sections,
             config: config,
             style: .bento
         )

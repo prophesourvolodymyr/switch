@@ -37,7 +37,12 @@ struct PickerGridLayout: Equatable {
         var y: CGFloat = 0
         for (index, section) in effective.enumerated() {
             let range = section.range.clamped(to: 0..<inputs.count)
-            guard !range.isEmpty else { continue }
+            if range.isEmpty {
+                guard section.hasTitle else { continue }
+                headers.append(Header(section: index, frame: CGRect(x: 0, y: y, width: config.containerWidth, height: headerHeight)))
+                y += headerHeight + sectionGap
+                continue
+            }
             if section.hasTitle {
                 headers.append(Header(section: index, frame: CGRect(x: 0, y: y, width: config.containerWidth, height: headerHeight)))
                 y += headerHeight + headerGap
@@ -90,14 +95,15 @@ enum PickerListMetrics {
         limit: CGFloat
     ) -> CGFloat {
         guard rowCount > 0 else { return 0 }
-        let headerStarts = Set(sections.filter(\.hasTitle).map(\.range.lowerBound))
+        var headersAt: [Int: Int] = [:]
+        for section in sections where section.hasTitle { headersAt[section.range.lowerBound, default: 0] += 1 }
         var height: CGFloat = 0
         var elements = 0
         var shownRows = 0
         for row in 0..<rowCount {
             var next = height
             var count = elements
-            if headerStarts.contains(row) {
+            for _ in 0..<(headersAt[row] ?? 0) {
                 if count > 0 { next += PickerGridLayout.sectionGap }
                 next += PickerGridLayout.headerHeight + PickerGridLayout.headerGap - rowGap
                 count += 1

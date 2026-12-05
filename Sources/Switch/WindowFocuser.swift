@@ -205,14 +205,22 @@ enum AXHelpers {
         return found
     }
 
+    static func element(pid: pid_t, wid: CGWindowID) -> AXUIElement? {
+        if let live = windowList(of: appElement(for: pid)).first(where: { windowID(of: $0) == wid }) { return live }
+        if let cached = AXWindowCache.element(for: wid), windowID(of: cached) == wid { return cached }
+        guard let found = scanForWindow(pid: pid, wid: wid, budget: 0.8) else { return nil }
+        AXWindowCache.store(found, for: wid)
+        return found
+    }
+
     // Element ids count up from 0 over the app's lifetime (~40µs per probe).
     // ponytail: linear scan capped at 0.3s, misses windows created after
     // ~7k other elements; walk in the background at launch if that bites.
-    private static func scanForWindow(pid: pid_t, wid: CGWindowID) -> AXUIElement? {
+    private static func scanForWindow(pid: pid_t, wid: CGWindowID, budget: TimeInterval = 0.3) -> AXUIElement? {
         var token = Data(count: 20)  // pid, 0, "coco", element id
         withUnsafeBytes(of: pid) { token.replaceSubrange(0..<4, with: $0) }
         withUnsafeBytes(of: UInt32(0x636f636f)) { token.replaceSubrange(8..<12, with: $0) }
-        let deadline = Date().addingTimeInterval(0.3)
+        let deadline = Date().addingTimeInterval(budget)
         var id: UInt64 = 0
         while Date() < deadline {
             withUnsafeBytes(of: id) { token.replaceSubrange(12..<20, with: $0) }

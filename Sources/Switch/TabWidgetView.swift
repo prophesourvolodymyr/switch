@@ -4,7 +4,6 @@ struct TabWidgetGrid: View {
     @EnvironmentObject var model: SwitchModel
     @ObservedObject private var prefs = SwitchPreferences.shared
     @ObservedObject private var images = TabImageCache.shared
-    @Namespace private var selectionNS
     @State private var hoveredID: String?
     @State private var openMouseLocation: CGPoint = .zero
     @State private var hasMouseMoved = false
@@ -38,6 +37,10 @@ struct TabWidgetGrid: View {
                         }
                         let current = model.filteredTabCards
                         guard current.indices.contains(new) else { return }
+                        if model.tabWidgetPreselect {
+                            proxy.scrollTo(current[new].id, anchor: .center)
+                            return
+                        }
                         withAnimation(animation(.easeInOut(duration: 0.14))) {
                             if new < old, let section = model.tabCardSections.first(where: { $0.hasTitle && $0.range.lowerBound == new }) {
                                 proxy.scrollTo(sectionID(section), anchor: nil)
@@ -166,8 +169,6 @@ struct TabWidgetGrid: View {
             hovered: hovered,
             cornerRadius: radius,
             accent: prefs.accent.color,
-            namespace: selectionNS,
-            selectedValue: model.tabCardSelected,
             animated: animationsEnabled
         ))
         .contentShape(Rectangle())

@@ -12,6 +12,8 @@ final class SwitcherWindow: NSPanel, NSWindowDelegate {
     private var pointerInside = false
     private var saveWork: DispatchWorkItem?
     private var shrinkWork: DispatchWorkItem?
+    private var appliedTop: CGFloat = 0
+    private var lastMainSize: NSSize?
     private var scrollMonitor: Any?
 
     static var widgetScreen: NSScreen?
@@ -46,15 +48,19 @@ final class SwitcherWindow: NSPanel, NSWindowDelegate {
         ))
 
         // The count changes under an open picker: the fresh sweep lands, ⌘W closes a row (#134).
-        // The search bar and tab strip come and go below the base. Settings can change under a sticky picker.
-        resizeSink = model.$windows.map { _ in }
-            .merge(with: model.$filterText.map(\.isEmpty).removeDuplicates().map { _ in },
-                   model.$zone.removeDuplicates().map { _ in },
-                   model.$levelTabs.map(\.isEmpty).removeDuplicates().map { _ in },
-                   model.$browserTabs.map(\.isEmpty).removeDuplicates().map { _ in },
-                   model.$tabWidgetActive.removeDuplicates().map { _ in },
-                   model.$tabCards.map(\.count).removeDuplicates().map { _ in },
-                   SwitchPreferences.shared.objectWillChange.map { _ in })
+        // The search bar comes and goes above the base, the tab strip below it. Settings can change under a sticky picker.
+        let resizeTriggers: [AnyPublisher<Void, Never>] = [
+            model.$windows.map { _ in }.eraseToAnyPublisher(),
+            model.$filterText.map(\.isEmpty).removeDuplicates().map { _ in }.eraseToAnyPublisher(),
+            model.$searchBarReserved.removeDuplicates().map { _ in }.eraseToAnyPublisher(),
+            model.$zone.removeDuplicates().map { _ in }.eraseToAnyPublisher(),
+            model.$levelTabs.map(\.isEmpty).removeDuplicates().map { _ in }.eraseToAnyPublisher(),
+            model.$browserTabs.map(\.isEmpty).removeDuplicates().map { _ in }.eraseToAnyPublisher(),
+            model.$tabWidgetActive.removeDuplicates().map { _ in }.eraseToAnyPublisher(),
+            model.$tabCards.map(\.count).removeDuplicates().map { _ in }.eraseToAnyPublisher(),
+            SwitchPreferences.shared.objectWillChange.map { _ in }.eraseToAnyPublisher(),
+        ]
+        resizeSink = Publishers.MergeMany(resizeTriggers)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in
                 guard let self, self.isVisible else { return }
@@ -104,10 +110,14 @@ final class SwitcherWindow: NSPanel, NSWindowDelegate {
         model.showsLauncher ? PickerLayout.launcherGap + PickerLayout.launcherHeight : 0
     }
 
+    private var topReserve: CGFloat {
+        guard !widgetOn, model.searchBarReserved else { return 0 }
+        return PickerLayout.launcherGap + PickerLayout.searchBarHeight
+    }
+
     private var accessoriesReserve: CGFloat {
         guard !widgetOn else { return launcherReserve }
-        var total = launcherReserve
-        if model.showsSearchBar { total += PickerLayout.launcherGap + PickerLayout.searchBarHeight }
+        var total = launcherReserve + topReserve
         if model.showsTabStrip { total += PickerLayout.launcherGap + PickerLayout.tabStripHeight }
         return total
     }
@@ -115,13 +125,13 @@ final class SwitcherWindow: NSPanel, NSWindowDelegate {
     private var previewBaseOrigin: NSPoint?
     private var previewAspect: CGFloat = 1.6
 
-    private func panelSizes(on screen: NSScreen?) -> (main: NSSize, total: NSSize) {
+    private func panelSizes(on screen: NSScreen?) -> (main: NSSize, total: NSSize, top: CGFloat) {
         let accessories = accessoriesReserve
         let model = model
         let main: NSSize
         if model.tabWidgetActive {
-            main = SwitcherPanelSize.tabWidget(cardCount: model.filteredTabCards.count, screen: screen, reserve: accessories) { width, columns, limit in
-                model.tabGridLayout(contentWidth: width, columns: columns).fittedHeight(limit: limit)
+            main = SwitcherPanelSize.tabWidget(cardCount: model.tabCards.count, screen: screen, reserve: accessories) { width, columns, limit in
+                model.unfilteredTabGridLayout(contentWidth: width, columns: columns).fittedHeight(limit: limit)
             }
         } else {
             let sections = model.unfilteredSections
@@ -138,7 +148,7 @@ final class SwitcherWindow: NSPanel, NSWindowDelegate {
             }
         }
         let stripWidth = model.showsLauncher ? LauncherStrip.contentWidth(count: model.launcherApps.count) : 0
-        return (main, NSSize(width: max(main.width, stripWidth), height: main.height + accessories))
+        return (main, NSSize(width: max(main.width, stripWidth), height: main.height + accessories), topReserve)
     }
 
     /// Sized to the unfiltered count, so typing doesn't resize the panel on every key.
@@ -161,6 +171,8 @@ final class SwitcherWindow: NSPanel, NSWindowDelegate {
         if let origin = previewBaseOrigin {
             setContentSize(sizes.total)
             setFrameOrigin(origin)
+            appliedTop = sizes.top
+            lastMainSize = sizes.main
             return
         }
         guard let screen else {
@@ -168,27 +180,46 @@ final class SwitcherWindow: NSPanel, NSWindowDelegate {
             return
         }
         let visible = screen.visibleFrame
+        let previousMain = lastMainSize
+        lastMainSize = sizes.main
         guard isVisible else {
             setContentSize(sizes.total)
             setFrameOrigin(NSPoint(x: visible.midX - frame.width / 2, y: visible.midY - frame.height / 2))
+            appliedTop = sizes.top
             return
         }
-        resizeKeepingTop(to: sizes.total, within: visible)
+        let mainChanged = previousMain.map { abs($0.width - sizes.main.width) > 0.5 || abs($0.height - sizes.main.height) > 0.5 } ?? true
+        if mainChanged {
+            recenter(to: sizes.total, top: sizes.top, within: visible)
+        } else {
+            resizeKeepingBase(to: sizes.total, top: sizes.top, within: visible)
+        }
     }
 
-    private func resizeKeepingTop(to size: NSSize, within visible: NSRect) {
+    private func recenter(to size: NSSize, top: CGFloat, within visible: NSRect) {
+        setFrame(NSRect(x: visible.midX - size.width / 2, y: visible.midY - size.height / 2, width: size.width, height: size.height), display: true)
+        appliedTop = top
+        invalidateShadow()
+    }
+
+    private func resizeKeepingBase(to size: NSSize, top: CGFloat, within visible: NSRect) {
         let current = frame
-        let growing = size.height >= current.height - 0.5
-        let height = growing ? size.height : current.height
-        var origin = NSPoint(x: current.midX - size.width / 2, y: current.maxY - height)
+        let baseTop = current.maxY - appliedTop
+        let maxY = min(baseTop + top, visible.maxY)
+        let belowNow = current.height - appliedTop
+        let belowNew = size.height - top
+        let growing = belowNew >= belowNow - 0.5
+        let height = top + (growing ? belowNew : belowNow)
+        var origin = NSPoint(x: current.midX - size.width / 2, y: maxY - height)
         origin.y = max(origin.y, visible.minY + 8)
+        appliedTop = top
         setFrame(NSRect(origin: origin, size: NSSize(width: size.width, height: height)), display: true)
         invalidateShadow()
         guard !growing else { return }
         let settle = { [weak self] in
             guard let self, self.isVisible, !self.widgetOn else { return }
-            let top = self.frame.maxY
-            self.setFrame(NSRect(x: self.frame.midX - size.width / 2, y: top - size.height, width: size.width, height: size.height), display: true)
+            let topEdge = self.frame.maxY
+            self.setFrame(NSRect(x: self.frame.midX - size.width / 2, y: topEdge - size.height, width: size.width, height: size.height), display: true)
             self.invalidateShadow()
         }
         guard !reducesMotion else { return settle() }
@@ -409,6 +440,8 @@ extension SwitcherWindow {
         let sizes = panelSizes(on: screen)
         model.mainSize = sizes.main
         model.panelSize = sizes.total
+        appliedTop = sizes.top
+        lastMainSize = sizes.main
         let visible = (screen ?? NSScreen.main)?.visibleFrame ?? frame
         let target = NSRect(
             x: visible.midX - sizes.total.width / 2,
@@ -420,6 +453,8 @@ extension SwitcherWindow {
     }
 
     fileprivate func layoutWidget(on screen: NSScreen?) {
+        lastMainSize = nil
+        appliedTop = 0
         let target = widgetFrame(on: screen ?? widgetHostScreen)
         publish(frame: target)
         apply(frame: target, animated: false)

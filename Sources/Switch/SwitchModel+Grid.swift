@@ -23,7 +23,7 @@ extension SwitchModel {
 
     var unfilteredSections: [PickerSection] {
         guard !sectionKeys.isEmpty, mode != .spaces, !SwitchPreferences.shared.widgetMode else { return [] }
-        return PickerSections.runs(windows) { sectionKeys[$0.id] }
+        return PickerSections.grouped(windows, keys: sectionKeys, order: sectionOrder)
     }
 
     func gridLayout(for list: [WindowInfo], contentWidth: CGFloat, columns: Int, sections: [PickerSection]? = nil) -> PickerGridLayout {

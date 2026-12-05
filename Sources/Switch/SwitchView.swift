@@ -38,7 +38,6 @@ enum PickerLayout {
 struct SwitchView: View {
     @EnvironmentObject var model: SwitchModel
     @ObservedObject private var prefs = SwitchPreferences.shared
-    @Namespace private var selectionNS
     @State private var hoveredID: CGWindowID?
     @State private var openMouseLocation: CGPoint = .zero
     @State private var hasMouseMovedSinceOpen = false
@@ -162,18 +161,24 @@ struct SwitchView: View {
         }
     }
 
-    private var accessoryState: PickerAccessoryState {
-        PickerAccessoryState(search: model.showsSearchBar, tabs: model.showsTabStrip && !prefs.widgetMode, launcher: model.showsLauncher)
+    private var showsTabs: Bool { model.showsTabStrip && !prefs.widgetMode }
+
+    private var accessoryAnimation: Animation? {
+        switcherAnimation(.spring(response: 0.34, dampingFraction: 0.84))
     }
 
     var body: some View {
         VStack(spacing: PickerLayout.launcherGap) {
+            if model.searchBarReserved {
+                PickerSearchBar()
+                    .opacity(model.showsSearchBar ? 1 : 0)
+                    .animation(switcherAnimation(.easeOut(duration: 0.16)), value: model.showsSearchBar)
+                    .transition(.pickerAccessory(edge: .top, animation: accessoryAnimation))
+            }
             mainBase
-            if accessoryState.search { PickerSearchBar().transition(.pickerAccessory) }
-            if accessoryState.tabs { TabStripBase().transition(.pickerAccessory) }
-            if accessoryState.launcher { LauncherStrip().transition(.pickerAccessory) }
+            if showsTabs { TabStripBase().transition(.pickerAccessory(edge: .bottom, animation: accessoryAnimation)) }
+            if model.showsLauncher { LauncherStrip().transition(.pickerAccessory(edge: .bottom, animation: accessoryAnimation)) }
         }
-        .animation(switcherAnimation(.spring(response: 0.34, dampingFraction: 0.84)), value: accessoryState)
         .frame(width: model.panelSize.width, height: model.panelSize.height, alignment: .top)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)
@@ -242,7 +247,7 @@ struct SwitchView: View {
                         let cur = model.filteredWindows
                         guard cur.indices.contains(new) else { return }
                         withAnimation(switcherAnimation(.easeInOut(duration: 0.14))) {
-                            if new < old, let section = model.sections.first(where: { $0.hasTitle && $0.range.lowerBound == new }) {
+                            if new < old, let section = model.sections.last(where: { $0.hasTitle && $0.range.lowerBound == new }) {
                                 proxy.scrollTo(Self.headerID(section), anchor: nil)
                             } else {
                                 // nil anchor: the least scroll that shows the whole row.
@@ -429,7 +434,7 @@ struct SwitchView: View {
         }
         .padding(PickerLayout.tilePadding)
         .background { ToshCardGlass(shape: RoundedRectangle(cornerRadius: cardRadius, style: .continuous)) }
-        .modifier(SelectionChrome(selected: selected, hovered: hovered, cornerRadius: cardRadius, accent: prefs.accent.color, namespace: selectionNS, selectedValue: model.selected, animated: animationsEnabled))
+        .modifier(SelectionChrome(selected: selected, hovered: hovered, cornerRadius: cardRadius, accent: prefs.accent.color, animated: animationsEnabled))
         .contentShape(Rectangle())
         .onHover { handleHover($0, windowID: window.id, index: index) }
         .onTapGesture { handleTap(index: index) }
@@ -505,7 +510,7 @@ struct SwitchView: View {
         .frame(height: PickerLayout.listRowHeight(preview: prefs.capturesWindows && prefs.verticalShowPreview, icon: prefs.appIconSize))
         .frame(maxWidth: .infinity, alignment: .leading)
         .background { ToshCardGlass(shape: RoundedRectangle(cornerRadius: rowRadius, style: .continuous)) }
-        .modifier(SelectionChrome(selected: selected, hovered: hovered, cornerRadius: rowRadius, accent: prefs.accent.color, namespace: selectionNS, selectedValue: model.selected, animated: animationsEnabled))
+        .modifier(SelectionChrome(selected: selected, hovered: hovered, cornerRadius: rowRadius, accent: prefs.accent.color, animated: animationsEnabled))
         .contentShape(Rectangle())
         .onHover { handleHover($0, windowID: window.id, index: index) }
         .onTapGesture { handleTap(index: index) }
@@ -609,36 +614,21 @@ struct SelectionChrome: ViewModifier {
     let hovered: Bool
     let cornerRadius: CGFloat
     let accent: Color
-    let namespace: Namespace.ID
-    let selectedValue: Int
     let animated: Bool
 
     func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         content
-            .background(
-                // Clipping at the row level hides the matched-geometry fill while it slides between rows, so the rounding lives on the fills themselves (#133).
+            .background {
                 ZStack {
-                    if hovered && !selected {
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .fill(Color.primary.opacity(0.06))
-                    }
-                    if selected {
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .fill(accent.opacity(0.32))
-                            .matchedGeometryEffect(id: "selectionBG", in: namespace)
-                    }
+                    shape.fill(Color.primary.opacity(0.06)).opacity(hovered && !selected ? 1 : 0)
+                    shape.fill(accent.opacity(0.32)).opacity(selected ? 1 : 0)
                 }
-            )
-            .overlay(
-                ZStack {
-                    if selected {
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .stroke(accent, lineWidth: 1.5)
-                            .matchedGeometryEffect(id: "selectionRing", in: namespace)
-                    }
-                }
-            )
-            .animation(animated ? .spring(response: 0.22, dampingFraction: 0.85) : nil, value: selectedValue)
+            }
+            .overlay {
+                shape.strokeBorder(accent, lineWidth: 1.5).opacity(selected ? 1 : 0)
+            }
+            .animation(animated ? .easeOut(duration: 0.12) : nil, value: selected)
             .animation(animated ? .easeOut(duration: 0.10) : nil, value: hovered)
     }
 }

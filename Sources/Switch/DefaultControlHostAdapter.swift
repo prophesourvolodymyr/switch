@@ -94,7 +94,7 @@ final class DefaultControlHostAdapter {
 
     private func apply(snapshot: WindowStore.Snapshot) {
         let ordered = orderedWindows(snapshot.windows)
-        let browserSnapshot = BrowserTabs.snapshot()
+        let browserSnapshot = BrowserTabs.snapshot(running: BrowserTabs.runningBundleIDs())
         let browserTabCounts = Dictionary(grouping: browserSnapshot, by: \.bundleID)
             .mapValues(\.count)
         var windowValues: [DefaultControlWindow] = []
