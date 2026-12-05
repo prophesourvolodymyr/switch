@@ -403,9 +403,45 @@ struct F01ConnectionSettingsView: View {
                         granted: permissions.screenCapture,
                         action: { permissions.openScreenCapture() }
                     )
+
+                    SettingsDivider(inset: 0)
+
+                    terminalControlRow
                 }
             }
         }
+    }
+
+    private var terminalControlRow: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: service.terminalControlEnabled ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(service.terminalControlEnabled ? .green : .secondary)
+                .font(.system(size: 14, weight: .bold))
+                .frame(width: 20)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Terminal control")
+                    .font(.system(size: 13, weight: .semibold))
+                Text("Lets a paired iPhone type a prompt and press Return in the terminal window that is in front. Off by default; it also needs Accessibility.")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 12)
+
+            Toggle(
+                "Terminal control",
+                isOn: Binding(
+                    get: { service.terminalControlEnabled },
+                    set: { service.setTerminalControl($0) }
+                )
+            )
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .controlSize(.small)
+        }
+        .padding(.vertical, 4)
     }
 
     private var capabilitiesSection: some View {

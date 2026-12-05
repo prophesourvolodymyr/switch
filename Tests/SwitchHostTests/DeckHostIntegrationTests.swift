@@ -87,14 +87,39 @@ final class DeckHostIntegrationTests: XCTestCase {
         )
     }
 
-    private func pairedService(feature: FakeDeckFeature, authenticate: Bool = true) async throws -> ControlHostService {
+    func testTerminalControlSwitchGrantsThePermissionAndSurvivesARestart() throws {
+        let defaults = UserDefaults(suiteName: "deck-terminal-\(UUID().uuidString)")!
+        let feature = FakeDeckFeature(permission: .terminal)
+        let capabilityID = try DeckTopic.capabilityID(forFeature: "fake")
+
+        let first = makeService(feature: feature, defaults: defaults)
+        XCTAssertFalse(first.terminalControlEnabled)
+        XCTAssertEqual(first.capabilityRegistry.capability(capabilityID)?.availability, .permissionRequired)
+
+        first.setTerminalControl(true)
+        XCTAssertEqual(first.capabilityRegistry.capability(capabilityID)?.availability, .available)
+
+        let second = makeService(feature: feature, defaults: defaults)
+        XCTAssertTrue(second.terminalControlEnabled)
+        XCTAssertEqual(second.capabilityRegistry.capability(capabilityID)?.availability, .available)
+
+        second.setTerminalControl(false)
+        XCTAssertEqual(second.capabilityRegistry.capability(capabilityID)?.availability, .permissionRequired)
+    }
+
+    private func makeService(feature: FakeDeckFeature, defaults: UserDefaults = UserDefaults(suiteName: "deck-tests-\(UUID().uuidString)")!) -> ControlHostService {
         let secrets = InMemorySecretStore()
-        let service = ControlHostService(
+        return ControlHostService(
             secretStore: secrets,
             settingsBridge: SettingsStoreBridge(store: InMemoryVersionedSettingsStore(), secrets: secrets),
             clock: clock,
-            deckFeatures: [feature]
+            deckFeatures: [feature],
+            defaults: defaults
         )
+    }
+
+    private func pairedService(feature: FakeDeckFeature, authenticate: Bool = true) async throws -> ControlHostService {
+        let service = makeService(feature: feature)
         let display = service.beginPairing()
         let key = KeyAgreementIdentity()
         let client = try DeviceIdentity(id: try DeviceID("iphone-deck-test"), role: .remote, displayName: "Test iPhone", protocolRange: .initial, createdAt: display.attempt.createdAt)

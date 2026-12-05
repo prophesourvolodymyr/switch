@@ -11,6 +11,7 @@ final class ControlHostService: ObservableObject {
     @Published private(set) var snapshot: StateSnapshot?
     @Published private(set) var pendingPairing: PairingAttempt?
     @Published private(set) var catalogResponse: CatalogResponse?
+    @Published private(set) var terminalControlEnabled: Bool
 
     let settingsBridge: SettingsStoreBridge
     let secretStore: SecretStore
@@ -24,6 +25,8 @@ final class ControlHostService: ObservableObject {
     private(set) var actionRouter: ActionRouter?
     let defaultControlAdapter: DefaultControlHostAdapter
     let deckHub: DeckHostHub
+    private let defaults: UserDefaults
+    private static let terminalControlKey = "deck.terminalControlEnabled"
     private var remoteApprovalWaiters: [PairingAttemptID: CheckedContinuation<Bool, Never>] = [:]
     private var remoteApprovalOutcomes: [PairingAttemptID: Bool] = [:]
     private var started = false
@@ -41,7 +44,8 @@ final class ControlHostService: ObservableObject {
         marketplaceCatalogClient: MarketplaceCatalogClient? = nil,
         packageArtifactClient: PackageArtifactClient? = nil,
         defaultControlAdapter: DefaultControlHostAdapter? = nil,
-        deckFeatures: [any HostFeature]? = nil
+        deckFeatures: [any HostFeature]? = nil,
+        defaults: UserDefaults = .standard
     ) {
         self.secretStore = secretStore
         self.settingsBridge = settingsBridge ?? SettingsStoreBridge(secrets: secretStore)
@@ -77,12 +81,15 @@ final class ControlHostService: ObservableObject {
         ))
         self.defaultControlAdapter = defaultControlAdapter ?? DefaultControlHostAdapter(clock: clock)
         self.deckHub = DeckHostHub(features: deckFeatures ?? DeckRegistry.all.compactMap { $0.hostFeature?() })
+        self.defaults = defaults
+        self.terminalControlEnabled = defaults.bool(forKey: Self.terminalControlKey)
         self.snapshot = nil
         self.actionRouter = nil
         self.actionRouter = ActionRouter(registry: self.capabilityRegistry, clock: clock) { [weak self] in
             self?.snapshot
         }
         registerDefaultAdapters()
+        self.capabilityRegistry.setPermission(.terminal, state: terminalControlEnabled ? .granted : .denied)
 
         if self.transportListener == nil {
             self.transportListener = try? LocalNetworkHost(identity: identity) { [weak self] channel in
@@ -207,6 +214,13 @@ final class ControlHostService: ObservableObject {
         defaultControlAdapter.refresh { [weak self] in
             self?.refreshSnapshot()
         }
+        refreshSnapshot()
+    }
+
+    func setTerminalControl(_ enabled: Bool) {
+        terminalControlEnabled = enabled
+        defaults.set(enabled, forKey: Self.terminalControlKey)
+        capabilityRegistry.setPermission(.terminal, state: enabled ? .granted : .denied)
         refreshSnapshot()
     }
 
