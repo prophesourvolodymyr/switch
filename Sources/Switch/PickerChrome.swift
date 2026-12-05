@@ -36,17 +36,19 @@ struct MarqueeText<Content: View>: View {
     private var scrolls: Bool { active && travel > 1 }
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            if scrolls {
-                content()
-                    .fixedSize()
-                    .offset(x: -offset)
-            } else {
-                content()
+        content()
+            .hidden()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .leading) {
+                if scrolls {
+                    content()
+                        .fixedSize()
+                        .offset(x: -offset)
+                } else {
+                    content()
+                }
             }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .clipped()
+            .clipped()
         .mask { edgeMask }
         .background(alignment: .leading) {
             content()
