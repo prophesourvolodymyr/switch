@@ -65,10 +65,12 @@
 		790E2E836C12E5394D2F6803 /* HotkeyConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32A8E66FCA2CC28FF6F2024D /* HotkeyConfig.swift */; };
 		7A2452480540CF4D33674B9D /* MarketplaceAccountViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 569B0D1BFD369F0A40075956 /* MarketplaceAccountViews.swift */; };
 		8928565A528CF37BD01581EF /* ToshTrafficLights.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0500E6C2FB8D6EAF0966207 /* ToshTrafficLights.swift */; };
+		8FDAD95E8B8FB80410243A71 /* LocalNetworkPairingClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 340C1F59412619826C893088 /* LocalNetworkPairingClient.swift */; };
 		948BBD0774E18C186DD70A9A /* SwitchModel+Grid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74FDA4316E62F2CE1BAB2F52 /* SwitchModel+Grid.swift */; };
 		94BBE8FAC39D8F47CC222EF1 /* VisualEffectBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1CED7A5955E33B9AB728E58 /* VisualEffectBackdrop.swift */; };
 		972622F6A403335DBE0404E4 /* LauncherStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F515C615F90E2F050D9208F /* LauncherStrip.swift */; };
 		9A88ABF88020AA09B622B5DC /* StatusBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E19F968D3373084DE040848F /* StatusBarController.swift */; };
+		9A9A769155F3B39711124081 /* RemoteClientContracts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CB44674E6D59FE6DD057C0D /* RemoteClientContracts.swift */; };
 		9E5555F229C31E2F96A991E0 /* SwitchinToshCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8A69F39C7048927F8A92AF4E /* SwitchinToshCore */; };
 		A596D718E67AF836182A9667 /* PrivateSPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 958689F0E031CA3624180407 /* PrivateSPI.swift */; };
 		A739BA18040838F68C19D740 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4714327F67C42288C9AE07C9 /* AppDelegate.swift */; };
@@ -85,6 +87,7 @@
 		C522E8B68DBBF4E5E8661194 /* SettingsRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB71D6E73F467CCE1FD3FBD /* SettingsRootView.swift */; };
 		CAACDBF6D827272BE04011FD /* SwitchModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44C063786609B14B2F38F1F8 /* SwitchModel.swift */; };
 		CC21472307E0C2F03431BDA9 /* SettingsStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7CC712446AA44BA5C89E4F6 /* SettingsStyle.swift */; };
+		CDADC43A717944DBAD8C665B /* DeckWireEndToEndTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 067FA16EBD143D632B01B7BC /* DeckWireEndToEndTests.swift */; };
 		CE074F26150671973B69F2B9 /* WindowStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 641C5F057D8A4EFC1C8BE899 /* WindowStore.swift */; };
 		D4C27F6D1D5C4103B69AFB8E /* AXWindowCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F698E5569D9F000DE5CB0B9 /* AXWindowCache.swift */; };
 		D5A26645723BB43F0BC5C519 /* SwitchCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DD7AEE7710E4BA8D17E8485 /* SwitchCatalog.swift */; };
@@ -127,6 +130,7 @@
 /* Begin PBXFileReference section */
 		00F47C9EE0676FDF3BF1F464 /* SettingsSidebarLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSidebarLayout.swift; sourceTree = "<group>"; };
 		044AD1C588D2B0F8BC9391B9 /* BentoLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BentoLayoutTests.swift; sourceTree = "<group>"; };
+		067FA16EBD143D632B01B7BC /* DeckWireEndToEndTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckWireEndToEndTests.swift; sourceTree = "<group>"; };
 		06BF39942B6912F77ADA070D /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		082097CC8242A2EC67BA3FC6 /* LivePreviewPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LivePreviewPanel.swift; sourceTree = "<group>"; };
 		09BE1000E94C66D0BEB2B4E9 /* ToshGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToshGlass.swift; sourceTree = "<group>"; };
@@ -137,6 +141,7 @@
 		1A95FDFE8787FA5496E162E5 /* WindowEnumerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowEnumerator.swift; sourceTree = "<group>"; };
 		1B69513CCA11D1E32B22C601 /* DeckKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DeckKit; path = ../Packages/DeckKit; sourceTree = SOURCE_ROOT; };
 		1BFABDBF0056C4239BF1745E /* ObjCException.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ObjCException.m; sourceTree = "<group>"; };
+		1CB44674E6D59FE6DD057C0D /* RemoteClientContracts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteClientContracts.swift; sourceTree = "<group>"; };
 		1F4EFD615484451EDC6B2748 /* MarketplaceViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketplaceViews.swift; sourceTree = "<group>"; };
 		207A91CCC08BA3D24D1BF27C /* SettingsStoreBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsStoreBridge.swift; sourceTree = "<group>"; };
 		25944DE522E6F4F98FD2CF93 /* ToshBlackGlassBase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToshBlackGlassBase.swift; sourceTree = "<group>"; };
@@ -144,6 +149,7 @@
 		2C3C1546D903AD5513D98A14 /* DefaultControlHostAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DefaultControlHostAdapter.swift; sourceTree = "<group>"; };
 		30A97BBAD0F869837ADD25A9 /* SettingsSidebarChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSidebarChrome.swift; sourceTree = "<group>"; };
 		32A8E66FCA2CC28FF6F2024D /* HotkeyConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyConfig.swift; sourceTree = "<group>"; };
+		340C1F59412619826C893088 /* LocalNetworkPairingClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalNetworkPairingClient.swift; sourceTree = "<group>"; };
 		388B67311E5A29A6D0D98057 /* SettingsSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSidebar.swift; sourceTree = "<group>"; };
 		3C9488339A819D27C7823C47 /* WindowMRU.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowMRU.swift; sourceTree = "<group>"; };
 		3D9385306B82546109C50E02 /* PickerAccessories.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PickerAccessories.swift; sourceTree = "<group>"; };
@@ -259,6 +265,15 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		0EDE251313079F621219EB98 /* SwitchinToshRemote */ = {
+			isa = PBXGroup;
+			children = (
+				340C1F59412619826C893088 /* LocalNetworkPairingClient.swift */,
+				1CB44674E6D59FE6DD057C0D /* RemoteClientContracts.swift */,
+			);
+			path = SwitchinToshRemote;
+			sourceTree = "<group>";
+		};
 		1B255707111913D4CB4CB418 /* Sources */ = {
 			isa = PBXGroup;
 			children = (
@@ -364,6 +379,7 @@
 				044AD1C588D2B0F8BC9391B9 /* BentoLayoutTests.swift */,
 				B7A842EE23FA578D95693AEC /* ControlHostLifecycleTests.swift */,
 				A4A6C7C106DE2FD2F014EEE0 /* DeckHostIntegrationTests.swift */,
+				067FA16EBD143D632B01B7BC /* DeckWireEndToEndTests.swift */,
 				74AAFAAF6C5DD7872AE7A8AF /* PickerSectionsTests.swift */,
 				B2CA8349CA2552C60B723D21 /* SettingsBlueprintTests.swift */,
 				E628326CAC00344A73A8950E /* TabWidgetTests.swift */,
@@ -397,11 +413,20 @@
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
+		6BD2E3AE233CAF905F4F9FF6 /* ios */ = {
+			isa = PBXGroup;
+			children = (
+				C00FFAFE561DA992673E9CF2 /* Sources */,
+			);
+			path = ios;
+			sourceTree = "<group>";
+		};
 		7E590282AEF9054F1344BCD2 = {
 			isa = PBXGroup;
 			children = (
 				4156AD2BF47A3829A9D5D85C /* Packages */,
 				1B255707111913D4CB4CB418 /* Sources */,
+				A6A68B10A56160365E2B02D4 /* SwitchinTosh */,
 				49B6A5D6A0880064D61EA9CC /* Tests */,
 				64237B8600451F330C28421D /* Frameworks */,
 				B68B822810B33D72B9C2887C /* Products */,
@@ -417,6 +442,15 @@
 				C91B8E5998D236501EB89509 /* Switch.entitlements */,
 			);
 			path = Resources;
+			sourceTree = "<group>";
+		};
+		A6A68B10A56160365E2B02D4 /* SwitchinTosh */ = {
+			isa = PBXGroup;
+			children = (
+				6BD2E3AE233CAF905F4F9FF6 /* ios */,
+			);
+			name = SwitchinTosh;
+			path = ..;
 			sourceTree = "<group>";
 		};
 		B006D51070BC4F2015E26D82 /* Marketplace */ = {
@@ -438,6 +472,14 @@
 				DCB7A25E18A45DA176C512BB /* SwitchinTosh.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		C00FFAFE561DA992673E9CF2 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				0EDE251313079F621219EB98 /* SwitchinToshRemote */,
+			);
+			path = Sources;
 			sourceTree = "<group>";
 		};
 		DDEE429D9D9BFD94776FB857 /* DesignSystem */ = {
@@ -668,7 +710,10 @@
 				24352EAFF9ECEFA3CDEC2A4B /* BentoLayoutTests.swift in Sources */,
 				13BAC34E4030E0ED2F420CD2 /* ControlHostLifecycleTests.swift in Sources */,
 				A8B031B8420E4554FBD88F34 /* DeckHostIntegrationTests.swift in Sources */,
+				CDADC43A717944DBAD8C665B /* DeckWireEndToEndTests.swift in Sources */,
+				8FDAD95E8B8FB80410243A71 /* LocalNetworkPairingClient.swift in Sources */,
 				B9F463D169F392C4632969E9 /* PickerSectionsTests.swift in Sources */,
+				9A9A769155F3B39711124081 /* RemoteClientContracts.swift in Sources */,
 				EE232A9A414117A660A54E23 /* SettingsBlueprintTests.swift in Sources */,
 				AF4D2CBE796F9AEE3A25BA7E /* TabWidgetTests.swift in Sources */,
 			);

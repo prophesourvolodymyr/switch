@@ -56,6 +56,8 @@ targets:
     platform: macOS
     sources:
       - path: Tests/SwitchHostTests
+      - path: ../ios/Sources/SwitchinToshRemote/LocalNetworkPairingClient.swift
+      - path: ../ios/Sources/SwitchinToshRemote/RemoteClientContracts.swift
     dependencies:
       - target: SwitchinTosh
       - package: SwitchinToshCore

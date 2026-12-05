@@ -63,6 +63,7 @@ final class ControlHostService: ObservableObject {
         self.hostIdentity = identity
         self.pairingCoordinator = PairingCoordinator(
             hostIdentity: identity,
+            hostID: try! HostID(identity.id.rawValue),
             secrets: secretStore,
             clock: clock
         )
