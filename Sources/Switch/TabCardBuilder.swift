@@ -104,7 +104,8 @@ enum TabCardBuilder {
         tabIndex: [CGWindowID: [AppTab]],
         browserTabs: [BrowserTab],
         frontWindowID: CGWindowID?,
-        spaces: PickerGrouping.Spaces
+        spaces: PickerGrouping.Spaces,
+        ordering: TabOrdering = TabOrdering()
     ) -> [TabCard] {
         let browserWindows = windows.filter { BrowserTabs.handles(bundleID: $0.bundleID) }
         let bundles = Set(browserWindows.compactMap(\.bundleID))
@@ -185,7 +186,8 @@ enum TabCardBuilder {
                 pid: pid,
                 windowTitle: window?.title ?? sample.windowName
             )
-            let cards = tabs.sorted { $0.tabIndex < $1.tabIndex }.map { tab in
+            let arranged = ordering.arrange(tabs.sorted { $0.tabIndex < $1.tabIndex })
+            let cards = arranged.map { tab in
                 TabCard(
                     id: "browser:\(tab.id)",
                     source: .tab(PickerTab(browser: tab)),
@@ -200,6 +202,16 @@ enum TabCardBuilder {
                     isCurrent: window != nil && window?.id == frontWindowID && tab.isActive,
                     section: key
                 )
+            }
+            guard !cards.isEmpty else {
+                if let window {
+                    groups.append(Group(
+                        key: key,
+                        rank: rank(for: window, fallback: windows.count + groups.count),
+                        cards: [windowCard(window, key: key, isFront: window.id == frontWindowID, aspect: aspect(of: window))]
+                    ))
+                }
+                continue
             }
             groups.append(Group(key: key, rank: rank(for: window, fallback: windows.count + groups.count), cards: cards))
         }

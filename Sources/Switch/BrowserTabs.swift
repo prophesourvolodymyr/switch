@@ -12,6 +12,7 @@ struct BrowserTab: Identifiable, Hashable {
     var isActive = false
     var windowName = ""
     var windowBounds: CGRect?
+    var isPinned = false
 
     var searchText: String { "\(browserName) \(title) \(url)".lowercased() }
     var stableKey: String { key.isEmpty ? id : key }
@@ -31,6 +32,20 @@ enum BrowserTabs {
     private enum SelectStyle {
         case focusCommand
         case tabSelect
+
+        var pinnedList: String {
+            switch self {
+            case .focusCommand: "isPinned of tabs of winRef"
+            case .tabSelect: "location of tabs of winRef"
+            }
+        }
+
+        var pinnedTest: String {
+            switch self {
+            case .focusCommand: "item t of pinList"
+            case .tabSelect: "((item t of pinList) as text) is not \"unpinned\""
+            }
+        }
     }
 
     private struct Browser {
@@ -43,7 +58,7 @@ enum BrowserTabs {
             switch kind {
             case .safari: BrowserTabs.safariScript
             case .chromium: BrowserTabs.chromiumScript(name: processName)
-            case .activeTab: BrowserTabs.activeTabScript(name: processName)
+            case .activeTab(let style): BrowserTabs.activeTabScript(name: processName, style: style)
             }
         }
 
@@ -131,6 +146,7 @@ enum BrowserTabs {
         if fields.count > 5 { tab.isActive = fields[5] == "true" }
         if fields.count > 6 { tab.windowName = fields[6] }
         if fields.count > 7 { tab.windowBounds = bounds(from: fields[7]) }
+        if fields.count > 8 { tab.isPinned = fields[8] == "true" }
         return tab
     }
 
@@ -271,7 +287,7 @@ enum BrowserTabs {
         """
     }
 
-    static func activeTabScript(name: String) -> String {
+    private static func activeTabScript(name: String, style: SelectStyle) -> String {
         """
         set tb to ASCII character 9
         set nl to ASCII character 10
@@ -290,6 +306,7 @@ enum BrowserTabs {
                 set titleList to {}
                 set urlList to {}
                 set keyList to {}
+                set pinList to {}
                 try
                     set titleList to title of tabs of winRef
                 end try
@@ -298,6 +315,9 @@ enum BrowserTabs {
                 end try
                 try
                     set keyList to id of tabs of winRef
+                end try
+                try
+                    set pinList to \(style.pinnedList)
                 end try
                 repeat with t from 1 to (count of titleList)
                     set ttl to ""
@@ -312,7 +332,11 @@ enum BrowserTabs {
                     try
                         set k to (item t of keyList) as text
                     end try
-                    set output to output & w & tb & t & tb & ttl & tb & u & tb & k & tb & ((k is activeKey) as text) & tb & winName & tb & "" & nl
+                    set pinned to "false"
+                    try
+                        set pinned to (\(style.pinnedTest)) as text
+                    end try
+                    set output to output & w & tb & t & tb & ttl & tb & u & tb & k & tb & ((k is activeKey) as text) & tb & winName & tb & "" & tb & pinned & nl
                 end repeat
             end repeat
         end tell

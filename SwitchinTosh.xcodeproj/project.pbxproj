@@ -17,6 +17,7 @@
 		0E92F9900B894E932282CB90 /* SettingsSidebarLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00F47C9EE0676FDF3BF1F464 /* SettingsSidebarLayout.swift */; };
 		0FC318C4D479FC57B7EFEC32 /* MarketplaceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F4EFD615484451EDC6B2748 /* MarketplaceViews.swift */; };
 		13BAC34E4030E0ED2F420CD2 /* ControlHostLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7A842EE23FA578D95693AEC /* ControlHostLifecycleTests.swift */; };
+		14A247E09FB74D1E233F4D22 /* TabOrderingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD2F84AC11932A8130DE1018 /* TabOrderingTests.swift */; };
 		15378529A53863BA92F8B499 /* SwitchModel+Tabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF48FC5B3167CE8802510418 /* SwitchModel+Tabs.swift */; };
 		1A183F9534C373194BDF5B3A /* PermissionStatusModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11B0795D904DDBFBDA462BFF /* PermissionStatusModel.swift */; };
 		242686FB65A362CE5E27B083 /* SettingsNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97CDEC9A2BDCDABE79A73178 /* SettingsNavigation.swift */; };
@@ -64,6 +65,7 @@
 		770A6FC685326CB5214B4C33 /* CaptureResolution.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADD31864F468159EF0380220 /* CaptureResolution.swift */; };
 		790E2E836C12E5394D2F6803 /* HotkeyConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32A8E66FCA2CC28FF6F2024D /* HotkeyConfig.swift */; };
 		7A2452480540CF4D33674B9D /* MarketplaceAccountViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 569B0D1BFD369F0A40075956 /* MarketplaceAccountViews.swift */; };
+		7C9E4D7630F12706381722A6 /* TabOrdering.swift in Sources */ = {isa = PBXBuildFile; fileRef = F865138404966520751CA08E /* TabOrdering.swift */; };
 		8928565A528CF37BD01581EF /* ToshTrafficLights.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0500E6C2FB8D6EAF0966207 /* ToshTrafficLights.swift */; };
 		8FDAD95E8B8FB80410243A71 /* LocalNetworkPairingClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 340C1F59412619826C893088 /* LocalNetworkPairingClient.swift */; };
 		948BBD0774E18C186DD70A9A /* SwitchModel+Grid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74FDA4316E62F2CE1BAB2F52 /* SwitchModel+Grid.swift */; };
@@ -220,6 +222,7 @@
 		D7CC712446AA44BA5C89E4F6 /* SettingsStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsStyle.swift; sourceTree = "<group>"; };
 		D88228CB4353281D59E3BDA3 /* PairingCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingCoordinator.swift; sourceTree = "<group>"; };
 		DCB7A25E18A45DA176C512BB /* SwitchinTosh.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwitchinTosh.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		DD2F84AC11932A8130DE1018 /* TabOrderingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabOrderingTests.swift; sourceTree = "<group>"; };
 		DF64F7AEA30541575FA0880A /* SwitchModel+Preview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SwitchModel+Preview.swift"; sourceTree = "<group>"; };
 		DFE977F5975B176C7D786534 /* SwitchPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwitchPreferences.swift; sourceTree = "<group>"; };
 		E12F063F12981969457B6192 /* ToshCardGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToshCardGlass.swift; sourceTree = "<group>"; };
@@ -235,6 +238,7 @@
 		F226B2F342037162A6CEA547 /* SettingsVisuals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsVisuals.swift; sourceTree = "<group>"; };
 		F39C1BA3C45E5261D2A47467 /* SpecularRim.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpecularRim.swift; sourceTree = "<group>"; };
 		F77E2433255C984BF92118AD /* PickerTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PickerTab.swift; sourceTree = "<group>"; };
+		F865138404966520751CA08E /* TabOrdering.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabOrdering.swift; sourceTree = "<group>"; };
 		F9A3D8F9C36E6F8C1BEAC4E3 /* FocusTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusTracker.swift; sourceTree = "<group>"; };
 		F9E112BC17B78470A68D13DF /* ActionRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionRouter.swift; sourceTree = "<group>"; };
 		FA8BC50E80D4393FB3CB6312 /* ToshSidebarPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToshSidebarPanel.swift; sourceTree = "<group>"; };
@@ -339,6 +343,7 @@
 				EE7B049C1D4C76CA96DFD217 /* SwitchView.swift */,
 				5054365D879C2553D3A03C05 /* TabCardBuilder.swift */,
 				2665AD0EF26DAE5388C2FDA3 /* TabImageCache.swift */,
+				F865138404966520751CA08E /* TabOrdering.swift */,
 				6F803B1FEA4B2380DF4602CE /* TabWidgetView.swift */,
 				F1CED7A5955E33B9AB728E58 /* VisualEffectBackdrop.swift */,
 				4AA788F870A5EF7601F29FDA /* WakeHostFeature.swift */,
@@ -382,6 +387,7 @@
 				067FA16EBD143D632B01B7BC /* DeckWireEndToEndTests.swift */,
 				74AAFAAF6C5DD7872AE7A8AF /* PickerSectionsTests.swift */,
 				B2CA8349CA2552C60B723D21 /* SettingsBlueprintTests.swift */,
+				DD2F84AC11932A8130DE1018 /* TabOrderingTests.swift */,
 				E628326CAC00344A73A8950E /* TabWidgetTests.swift */,
 			);
 			path = SwitchHostTests;
@@ -684,6 +690,7 @@
 				EADE0D606A34D7FBCAE5409C /* SwitchinToshSettingsBlueprint.swift in Sources */,
 				DA27BFA3BBD897A49BBFA380 /* TabCardBuilder.swift in Sources */,
 				FDAE6D264DBF9A61B1FDEA3D /* TabImageCache.swift in Sources */,
+				7C9E4D7630F12706381722A6 /* TabOrdering.swift in Sources */,
 				FB761EAE8928B92F3400A5D6 /* TabWidgetView.swift in Sources */,
 				35DB8452EDD5D7BF7C9BB073 /* ToshAppIcon.swift in Sources */,
 				FE7673A5D5E8DF89D3C82AB2 /* ToshBlackGlassBase.swift in Sources */,
@@ -715,6 +722,7 @@
 				B9F463D169F392C4632969E9 /* PickerSectionsTests.swift in Sources */,
 				9A9A769155F3B39711124081 /* RemoteClientContracts.swift in Sources */,
 				EE232A9A414117A660A54E23 /* SettingsBlueprintTests.swift in Sources */,
+				14A247E09FB74D1E233F4D22 /* TabOrderingTests.swift in Sources */,
 				AF4D2CBE796F9AEE3A25BA7E /* TabWidgetTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

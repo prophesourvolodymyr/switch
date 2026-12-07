@@ -8,7 +8,8 @@ final class SwitchModel: ObservableObject {
     @Published var mode: HotkeyManager.Mode = .allWindows
     @Published var visible: Bool = false { didSet { if visible && !oldValue { announcedID = nil; announceSelection() } } }
     @Published var thumbnails: [CGWindowID: NSImage] = [:]
-    @Published var browserTabs: [BrowserTab] = []
+    @Published var browserTabs: [BrowserTab] = [] { didSet { rearrangeBrowserTabs() } }
+    var arrangedBrowserTabs: [BrowserTab] = []
     /// Bundle ID to the badge on that app's Dock icon, read once per arm (#92).
     @Published var dockBadges: [String: String] = [:]
     @Published var filterText: String = "" { didSet { refilter(); filterDidChange() } }
@@ -775,6 +776,7 @@ final class SwitchModel: ObservableObject {
         lastBrowserRefresh = Date()
         BrowserTabs.refresh { [weak self] tabs in
             guard let self, self.armGeneration == gen, self.visible else { return }
+            TabRecency.shared.observe(tabs)
             self.browserTabs = tabs
             self.refreshLevelTabs()
             self.browserTabsDidChange()

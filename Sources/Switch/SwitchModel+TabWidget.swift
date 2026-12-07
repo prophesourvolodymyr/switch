@@ -58,7 +58,8 @@ extension SwitchModel {
             tabIndex: tabIndex,
             browserTabs: browserTabs,
             frontWindowID: armFrontWindowID,
-            spaces: spaces
+            spaces: spaces,
+            ordering: tabOrdering
         )
         guard built != tabCards else { return }
         let previous = filteredTabCards.indices.contains(tabCardSelected) ? filteredTabCards[tabCardSelected].id : nil

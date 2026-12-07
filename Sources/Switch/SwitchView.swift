@@ -31,7 +31,11 @@ enum PickerLayout {
     static let headlessIcon: CGFloat = 132
     static let widgetGrabberHeight: CGFloat = 22
     static let widgetWidth: CGFloat = 320
-    static let tabStripHeight: CGFloat = 64
+    static let tabStripCompactHeight: CGFloat = 64
+    static let tabStripPictureHeight: CGFloat = 122
+    @MainActor static var tabStripHeight: CGFloat {
+        SwitchPreferences.shared.capturesWindows ? tabStripPictureHeight : tabStripCompactHeight
+    }
     static let searchBarHeight: CGFloat = 62
 }
 

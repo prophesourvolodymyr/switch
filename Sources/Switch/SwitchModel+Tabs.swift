@@ -1,8 +1,16 @@
 import AppKit
 
 extension SwitchModel {
+    var tabOrdering: TabOrdering {
+        TabRecency.shared.ordering(pinned: SwitchPreferences.shared.pinnedTabs)
+    }
+
+    func rearrangeBrowserTabs() {
+        arrangedBrowserTabs = tabOrdering.arrange(browserTabs)
+    }
+
     var stripTabs: [PickerTab] {
-        zone == .tabs || !filterText.isEmpty ? levelTabs : browserTabs.map(PickerTab.init(browser:))
+        zone == .tabs || !filterText.isEmpty ? levelTabs : arrangedBrowserTabs.map(PickerTab.init(browser:))
     }
 
     var showsTabStrip: Bool {
@@ -100,7 +108,7 @@ extension SwitchModel {
             result = scored.sorted { $0.1 > $1.1 }.map(\.0)
         } else if zone == .tabs, let window = currentWindow {
             if BrowserTabs.handles(bundleID: window.bundleID) {
-                result = browserTabs.filter { $0.bundleID == window.bundleID }.map(PickerTab.init(browser:))
+                result = arrangedBrowserTabs.filter { $0.bundleID == window.bundleID }.map(PickerTab.init(browser:))
             } else if let tabs = tabIndex[window.id] {
                 result = tabs.map { PickerTab(app: $0, window: window) }
             }
@@ -146,6 +154,7 @@ extension SwitchModel {
     func activate(_ tab: PickerTab) {
         switch tab.source {
         case .browser(let browserTab):
+            TabRecency.shared.touch(browserTab)
             DispatchQueue.global(qos: .userInitiated).async { _ = BrowserTabs.activate(browserTab) }
         case .app(let appTab, let window):
             _ = WindowFocuser.focus(window, bringHere: true)

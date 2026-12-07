@@ -40,6 +40,20 @@ struct PickerTab: Identifiable, Equatable {
         source = .app(tab: tab, window: window)
     }
 
+    var imageKey: String {
+        switch source {
+        case .browser(let tab):
+            TabImageCache.key(bundleID: tab.bundleID, pid: 0, tab: tab.stableKey)
+        case .app(let tab, let window):
+            TabImageCache.key(bundleID: window.bundleID, pid: window.pid, tab: tab.stableKey)
+        }
+    }
+
+    var isPinned: Bool {
+        if case .browser(let tab) = source { return tab.isPinned }
+        return false
+    }
+
     private static let terminalBundles: Set<String> = [
         "com.mitchellh.ghostty",
         "com.apple.Terminal",

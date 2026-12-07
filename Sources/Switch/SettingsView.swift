@@ -184,6 +184,14 @@ struct SettingsView: View {
                           "Hold ⌘ and press Shift-Tab to see every tab of the current app as big cards, grouped by workspace. Turn this off to make ⌘⇧Tab start from the oldest window instead.",
                           $prefs.tabWidgetShortcut)
                 SettingsDivider(inset: SettingsStyle.rowInset)
+                row(title: "Pinned tabs", detail: prefs.pinnedTabs.detail) {
+                    SettingsPillPicker(
+                        options: PinnedTabs.allCases,
+                        selection: $prefs.pinnedTabs,
+                        title: { $0.label }
+                    )
+                }
+                SettingsDivider(inset: SettingsStyle.rowInset)
                 toggleRow("Live preview",
                           "Hover a window or press Space to watch it in real time beside the picker. Esc closes it.",
                           $prefs.livePreviewEnabled)
