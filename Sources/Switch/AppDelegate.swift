@@ -308,7 +308,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         cancelPendingPresent()
         hotkey?.clearShownArm()
         if commit { model?.commit(stickyQuickTap: stickyQuickTap) } else { model?.cancel() }
-        window?.dismiss()
+        window?.dismiss(immediately: commit)
     }
 
     @MainActor private func applyWidgetMode(animated: Bool) {

@@ -214,11 +214,11 @@ struct SwitchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)
         .onChange(of: model.visible) { _, isVisible in
+            hoveredID = nil
             if isVisible {
                 openMouseLocation = NSEvent.mouseLocation
                 hasMouseMovedSinceOpen = false
                 lastSelectionFromMouse = false
-                hoveredID = nil
             }
         }
         // A resize slides rows under a parked pointer; hover waits for real movement again.
@@ -297,11 +297,11 @@ struct SwitchView: View {
 
     private func listContent(_ list: [WindowInfo]) -> some View {
         let sections = model.sections
+        let style = tileStyle
         return LazyVStack(spacing: PickerLayout.listRowSpacing) {
             if sections.isEmpty {
                 ForEach(Array(list.enumerated()), id: \.element.id) { idx, w in
-                    listRow(window: w, index: idx)
-                        .id(w.id)
+                    boxedRow(w, index: idx, style: style)
                 }
             } else {
                 ForEach(Array(sections.enumerated()), id: \.element.key.id) { sectionIndex, section in
@@ -313,8 +313,7 @@ struct SwitchView: View {
                     }
                     ForEach(section.range, id: \.self) { idx in
                         if list.indices.contains(idx) {
-                            listRow(window: list[idx], index: idx)
-                                .id(list[idx].id)
+                            boxedRow(list[idx], index: idx, style: style)
                         }
                     }
                 }
@@ -327,6 +326,7 @@ struct SwitchView: View {
     private func gridContent(_ list: [WindowInfo]) -> some View {
         let layout = model.gridLayout(for: list, contentWidth: model.bentoContentWidth, columns: model.bentoColumns)
         let sections = model.sections
+        let style = tileStyle
         return PickerFlow(frames: layout.allFrames, size: layout.contentSize) {
             ForEach(layout.headers) { header in
                 if sections.indices.contains(header.section) {
@@ -335,12 +335,12 @@ struct SwitchView: View {
                 }
             }
             ForEach(Array(list.enumerated()), id: \.element.id) { idx, w in
-                tile(
-                    window: w,
+                boxedTile(
+                    w,
                     index: idx,
-                    thumbHeight: layout.thumbHeights.indices.contains(idx) ? layout.thumbHeights[idx] : CGFloat(prefs.thumbnailHeight)
+                    thumbHeight: layout.thumbHeights.indices.contains(idx) ? layout.thumbHeights[idx] : CGFloat(prefs.thumbnailHeight),
+                    style: style
                 )
-                .id(w.id)
             }
         }
         .frame(width: layout.contentSize.width, height: layout.contentSize.height)
@@ -358,10 +358,62 @@ struct SwitchView: View {
         }
     }
 
+    @ViewBuilder
     private func cardFrameReporter(selected: Bool) -> some View {
-        GeometryReader { proxy in
-            Color.clear.preference(key: SelectedCardFrameKey.self, value: selected ? proxy.frame(in: .named("picker")) : nil)
+        if selected {
+            GeometryReader { proxy in
+                Color.clear.preference(key: SelectedCardFrameKey.self, value: proxy.frame(in: .named("picker")))
+            }
         }
+    }
+
+    private var tileStyle: TileStyle {
+        TileStyle(
+            capturesWindows: prefs.capturesWindows,
+            showStoplights: prefs.showStoplights,
+            showQuitButton: prefs.showQuitButton,
+            disableMouse: prefs.disableMouse,
+            appIconSize: CGFloat(prefs.appIconSize),
+            cardRadius: cardRadius,
+            accent: prefs.accent.color,
+            animated: animationsEnabled,
+            showTitleFirst: prefs.showTitleFirst,
+            verticalShowStoplights: prefs.verticalShowStoplights,
+            verticalShowPreview: prefs.verticalShowPreview,
+            showDockBadges: prefs.showDockBadges,
+            isSpaceMode: isSpaceMode
+        )
+    }
+
+    private func tileKey(_ window: WindowInfo, index: Int, thumbHeight: CGFloat, style: TileStyle) -> TileKey {
+        TileKey(
+            window: window,
+            index: index,
+            thumbHeight: thumbHeight,
+            selected: index == model.selected,
+            hovered: hoveredID == window.id,
+            pinned: window.isPinned(in: prefs.pinnedBundleIDs),
+            thumbnail: model.thumbnails[window.id].map { ObjectIdentifier($0) },
+            icon: appIcon(for: window).map { ObjectIdentifier($0) },
+            badge: window.bundleID.flatMap { model.dockBadges[$0] },
+            style: style
+        )
+    }
+
+    private func boxedTile(_ window: WindowInfo, index: Int, thumbHeight: CGFloat, style: TileStyle) -> some View {
+        TileBox(key: tileKey(window, index: index, thumbHeight: thumbHeight, style: style)) {
+            tile(window: window, index: index, thumbHeight: thumbHeight)
+        }
+        .equatable()
+        .id(window.id)
+    }
+
+    private func boxedRow(_ window: WindowInfo, index: Int, style: TileStyle) -> some View {
+        TileBox(key: tileKey(window, index: index, thumbHeight: 0, style: style)) {
+            listRow(window: window, index: index)
+        }
+        .equatable()
+        .id(window.id)
     }
 
     private var plainEmptyState: some View {
@@ -690,4 +742,42 @@ extension WindowInfo {
         guard isCrossSpace else { return nil }
         return spaceLabel?.uppercased() ?? "OTHER SPACE"
     }
+}
+
+struct TileStyle: Equatable {
+    var capturesWindows: Bool
+    var showStoplights: Bool
+    var showQuitButton: Bool
+    var disableMouse: Bool
+    var appIconSize: CGFloat
+    var cardRadius: CGFloat
+    var accent: Color
+    var animated: Bool
+    var showTitleFirst: Bool
+    var verticalShowStoplights: Bool
+    var verticalShowPreview: Bool
+    var showDockBadges: Bool
+    var isSpaceMode: Bool
+}
+
+struct TileKey: Equatable {
+    var window: WindowInfo
+    var index: Int
+    var thumbHeight: CGFloat
+    var selected: Bool
+    var hovered: Bool
+    var pinned: Bool
+    var thumbnail: ObjectIdentifier?
+    var icon: ObjectIdentifier?
+    var badge: String?
+    var style: TileStyle
+}
+
+struct TileBox<Content: View>: View, Equatable {
+    let key: TileKey
+    let content: () -> Content
+
+    static func == (lhs: TileBox, rhs: TileBox) -> Bool { lhs.key == rhs.key }
+
+    var body: some View { content() }
 }

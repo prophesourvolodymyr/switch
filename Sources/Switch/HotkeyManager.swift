@@ -389,9 +389,11 @@ final class HotkeyManager {
 
             stateLock.lock()
             let capturing = textCapture
+            let captureBindingFlags = armedBinding?.cgFlags ?? []
             stateLock.unlock()
             if capturing {
-                if let key = namingKey(for: kc, event: event) {
+                let controlChord = flags.contains(.maskControl) && !captureBindingFlags.contains(.maskControl)
+                if !controlChord, let key = namingKey(for: kc, event: event) {
                     onMain { $0.onNamingInput?(key) }
                 }
                 return nil
@@ -466,7 +468,11 @@ final class HotkeyManager {
                     onMain { $0.onHideSelected?() }
                     return nil
                 }
-                if actionModifierMatches && key == "a" && !homeRow {
+                let bindingFlags = activeBinding?.cgFlags ?? []
+                let namingChord = flags.contains(.maskControl)
+                    && (!bindingFlags.contains(.maskControl) || shift)
+                    && flags.intersection(.primaryModifiers).subtracting(bindingFlags.union([.maskCommand, .maskControl])).isEmpty
+                if namingChord && key == "a" {
                     onMain { $0.onNameSelected?() }
                     return nil
                 }

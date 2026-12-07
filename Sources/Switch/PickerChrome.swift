@@ -104,7 +104,7 @@ struct TitlePill: View {
 
     var body: some View {
         let animates = active && !reduceMotion && !prefs.effectiveDisableAnimations
-        MarqueeText(active: animates) { label }
+        titleLabel(animates: animates)
             .padding(.horizontal, prefs.titlePills ? 12 : 2)
             .frame(height: PickerLayout.tileTitleHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -116,6 +116,17 @@ struct TitlePill: View {
                     Capsule().strokeBorder(selected ? prefs.accent.color.opacity(0.8) : Color.white.opacity(0.16), lineWidth: 0.9)
                 }
             }
+    }
+
+    @ViewBuilder
+    private func titleLabel(animates: Bool) -> some View {
+        if animates {
+            MarqueeText(active: true) { label }
+        } else {
+            label
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .clipped()
+        }
     }
 
     private var label: some View {

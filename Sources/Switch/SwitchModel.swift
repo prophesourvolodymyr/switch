@@ -265,6 +265,10 @@ final class SwitchModel: ObservableObject {
             sectionOrder = order
             sectionKeys = keys
             windows = final
+            let liveIDs = Set(final.map(\.id))
+            if thumbnails.keys.contains(where: { !liveIDs.contains($0) }) {
+                thumbnails = thumbnails.filter { liveIDs.contains($0.key) }
+            }
         }
 
         if initial {
@@ -321,7 +325,7 @@ final class SwitchModel: ObservableObject {
         thumbnailTask = Task {
             await fetchThumbnails(for: thumbTargets, force: false)
             guard !initial, !lite, armGeneration == gen, visible else { return }
-            await fetchThumbnails(for: thumbTargets, force: true, batch: true)
+            await fetchThumbnails(for: refreshTargets(), force: true, batch: true)
         }
     }
 
@@ -861,8 +865,7 @@ final class SwitchModel: ObservableObject {
             selected = 0
             return
         }
-        windows = []
-        thumbnails = [:]
+        selected = -1
     }
 
     func beginWidgetSession(on screen: NSScreen?) {
@@ -932,7 +935,7 @@ final class SwitchModel: ObservableObject {
                 guard !Task.isCancelled else { return }
                 guard let img, thumbnails[id] !== img else { continue }
                 collected[id] = img
-                if !batch, Date().timeIntervalSince(lastFlush) > 0.07 { flush() }
+                if !batch, Date().timeIntervalSince(lastFlush) > 0.16 { flush() }
             }
         }
         flush()

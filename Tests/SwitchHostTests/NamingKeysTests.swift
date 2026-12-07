@@ -57,10 +57,21 @@ final class NamingKeysTests: XCTestCase {
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
     }
 
-    func testShiftCommandAAsksToNameTheSelection() {
+    func testControlCommandANamesTheSelectionWhileTheActivationKeyIsHeld() {
         let (hotkey, recorder) = manager(sticky: false)
 
-        XCTAssertTrue(hotkey.handleForTesting(type: .keyDown, event: key(0, "a", flags: [.maskCommand, .maskShift])))
+        XCTAssertTrue(hotkey.handleForTesting(type: .keyDown, event: key(0, "a", flags: [.maskCommand, .maskControl])))
+        settle()
+
+        XCTAssertEqual(recorder.named, 1)
+        XCTAssertTrue(recorder.appended.isEmpty)
+        XCTAssertEqual(recorder.committed, 0)
+    }
+
+    func testControlAAloneNamesTheSelectionOnceThePickerIsSticky() {
+        let (hotkey, recorder) = manager(sticky: true)
+
+        XCTAssertTrue(hotkey.handleForTesting(type: .keyDown, event: key(0, "a", flags: [.maskControl])))
         settle()
 
         XCTAssertEqual(recorder.named, 1)
@@ -77,14 +88,37 @@ final class NamingKeysTests: XCTestCase {
         XCTAssertEqual(recorder.appended, ["a"])
     }
 
-    func testPlainCommandANamesOnceThePickerIsSticky() {
-        let (hotkey, recorder) = manager(sticky: true)
+    func testControlAIsNotTheNamingKeyWhenAnotherModifierIsAlsoDown() {
+        let (hotkey, recorder) = manager(sticky: false)
 
-        XCTAssertTrue(hotkey.handleForTesting(type: .keyDown, event: key(0, "a", flags: [.maskCommand])))
+        _ = hotkey.handleForTesting(type: .keyDown, event: key(0, "a", flags: [.maskCommand, .maskControl, .maskAlternate]))
+        settle()
+
+        XCTAssertEqual(recorder.named, 0)
+    }
+
+    func testControlAWinsOverHomeRowSelection() {
+        let (hotkey, recorder) = manager(sticky: true)
+        UserDefaults.standard.set(true, forKey: SwitchPreferences.homeRowSelectionKey)
+        var picked = 0
+        hotkey.onPickIndex = { _ in picked += 1 }
+
+        XCTAssertTrue(hotkey.handleForTesting(type: .keyDown, event: key(0, "a", flags: [.maskControl])))
         settle()
 
         XCTAssertEqual(recorder.named, 1)
-        XCTAssertTrue(recorder.appended.isEmpty)
+        XCTAssertEqual(picked, 0)
+    }
+
+    func testControlChordsAreNotTypedIntoAName() {
+        let (hotkey, recorder) = manager(sticky: false)
+        XCTAssertTrue(hotkey.beginTextCapture())
+
+        XCTAssertTrue(hotkey.handleForTesting(type: .keyDown, event: key(5, "g", flags: [.maskCommand, .maskControl])))
+        XCTAssertTrue(hotkey.handleForTesting(type: .keyDown, event: key(5, "g", flags: [.maskCommand])))
+        settle()
+
+        XCTAssertEqual(recorder.inputs, [.character("g")])
     }
 
     func testNamingReadsLettersDigitsAndEditingKeysAndSwallowsEverythingElse() {

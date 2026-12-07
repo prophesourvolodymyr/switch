@@ -330,18 +330,18 @@ final class SwitcherWindow: NSPanel, NSWindowDelegate {
         }
     }
 
-    func dismiss() {
+    func dismiss(immediately: Bool = false) {
         if widgetOn {
             updateWidgetAlpha()
             return
         }
-        fadeOutAndHide()
+        fadeOutAndHide(immediately: immediately)
     }
 
-    private func fadeOutAndHide() {
+    private func fadeOutAndHide(immediately: Bool = false) {
         fadeGeneration &+= 1
         let generation = fadeGeneration
-        guard isVisible, !reducesMotion else {
+        guard isVisible, !reducesMotion, !immediately else {
             orderOut(nil)
             alphaValue = 1
             return

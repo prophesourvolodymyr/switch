@@ -107,7 +107,7 @@ struct SavedWindowsSettingsView: View {
                 SettingsEmptyState(
                     symbol: "bookmark",
                     title: "Nothing named yet",
-                    detail: "In the picker, select a window or tab and press ⇧⌘A to name it (⌘A while the picker is sticky). Then type that name in the search bar and press Return."
+                    detail: "In the picker, select a window or tab and press ⌃A to name it. Then type that name in the search bar and press Return."
                 )
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 210, maximum: 300), spacing: 14)], spacing: 14) {
