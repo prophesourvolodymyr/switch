@@ -82,7 +82,7 @@ enum AppTabs {
         }
     }
 
-    private static func ghosttyHasTabScripting() -> Bool {
+    static func ghosttyHasTabScripting() -> Bool {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.mitchellh.ghostty"),
               let version = Bundle(url: url)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
         else { return false }

@@ -92,9 +92,15 @@ enum AppIcons {
         let key = bundleID ?? "pid:\(pid)"
         if let cached = cache[key] { return cached }
         let app = bundleID.flatMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0).first }
-        guard let icon = (app ?? NSRunningApplication(processIdentifier: pid))?.icon else { return nil }
+        let found = (app ?? NSRunningApplication(processIdentifier: pid))?.icon ?? installedIcon(bundleID: bundleID)
+        guard let icon = found else { return nil }
         if cache.count > 256 { cache.removeAll() }
         cache[key] = icon
         return icon
+    }
+
+    private static func installedIcon(bundleID: String?) -> NSImage? {
+        guard let bundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return nil }
+        return NSWorkspace.shared.icon(forFile: url.path)
     }
 }

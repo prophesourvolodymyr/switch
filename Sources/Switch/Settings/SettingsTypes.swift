@@ -3,6 +3,7 @@ import SwiftUI
 enum SettingsPage: Hashable, Identifiable {
     case general
     case picker
+    case windows
     case shortcuts
     case appearance
     case iphone
@@ -14,6 +15,7 @@ enum SettingsPage: Hashable, Identifiable {
         switch self {
         case .general: "general"
         case .picker: "picker"
+        case .windows: "windows"
         case .shortcuts: "shortcuts"
         case .appearance: "appearance"
         case .iphone: "iphone"
@@ -27,6 +29,7 @@ enum SettingsPage: Hashable, Identifiable {
         switch self {
         case .general: "General"
         case .picker: "Picker"
+        case .windows: "Saved windows"
         case .shortcuts: "Shortcuts"
         case .appearance: "Appearance"
         case .iphone: "Connect iPhone"
@@ -40,6 +43,7 @@ enum SettingsPage: Hashable, Identifiable {
         switch self {
         case .general: "Startup, the menu bar, and how SwitchinTosh runs."
         case .picker: "How the window switcher orders, filters, and responds."
+        case .windows: "Names you type in the picker to jump to a window, tab or project, or to open it when it is closed."
         case .shortcuts: "The hotkeys that open the picker. Hold, tap, or make it stick."
         case .appearance: "Theme, accent, glass, and the size of the picker."
         case .iphone: "Pair your iPhone and choose what it can control on this Mac."
@@ -53,6 +57,7 @@ enum SettingsPage: Hashable, Identifiable {
         switch self {
         case .general: "gearshape"
         case .picker: "rectangle.on.rectangle"
+        case .windows: "bookmark.fill"
         case .shortcuts: "command"
         case .appearance: "circle.lefthalf.filled"
         case .iphone: "iphone"
@@ -66,6 +71,7 @@ enum SettingsPage: Hashable, Identifiable {
         switch self {
         case .general: .graphite
         case .picker: .blue
+        case .windows: .rose
         case .shortcuts: .indigo
         case .appearance: .violet
         case .iphone: .teal

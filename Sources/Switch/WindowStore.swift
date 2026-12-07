@@ -39,6 +39,7 @@ final class WindowStore {
     private func enumerateOnce() {
         DispatchQueue.global(qos: .userInitiated).async { [self] in
             let snap = Snapshot(windows: WindowEnumerator.fullSnapshot(), takenAt: Date())
+            let observed = ProjectScanner.scanIfEnabled()
             lock.lock()
             latest = snap
             if rerunRequested {
@@ -54,6 +55,11 @@ final class WindowStore {
             if !pending.isEmpty {
                 DispatchQueue.main.async {
                     pending.forEach { $0(snap) }
+                }
+            }
+            if let observed {
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated { ProjectHistory.shared.ingest(observed) }
                 }
             }
         }

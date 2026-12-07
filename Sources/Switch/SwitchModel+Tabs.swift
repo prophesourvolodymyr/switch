@@ -36,6 +36,7 @@ extension SwitchModel {
         refreshLevelTabs()
         scheduleTabIndex()
         updateSearchReserve()
+        refreshLauncherState()
     }
 
     func updateSearchReserve() {
@@ -74,7 +75,7 @@ extension SwitchModel {
     }
 
     func toggleTabLevel() {
-        guard !tabWidgetActive else { return }
+        guard !tabWidgetActive, naming == nil else { return }
         if zone == .tabs {
             zone = .windows
             return
@@ -157,23 +158,27 @@ extension SwitchModel {
             TabRecency.shared.touch(browserTab)
             DispatchQueue.global(qos: .userInitiated).async { _ = BrowserTabs.activate(browserTab) }
         case .app(let appTab, let window):
-            _ = WindowFocuser.focus(window, bringHere: true)
-            let pid = window.pid
-            let bundleID = window.bundleID
-            let windowID = window.id
-            let crossSpace = window.isCrossSpace
-            DispatchQueue.global(qos: .userInitiated).async {
-                if crossSpace {
-                    let deadline = Date().addingTimeInterval(1.2)
-                    while !WindowEnumerator.isOnCurrentSpace(windowID), Date() < deadline {
-                        Thread.sleep(forTimeInterval: 0.06)
-                    }
-                    Thread.sleep(forTimeInterval: 0.1)
-                } else {
-                    Thread.sleep(forTimeInterval: 0.08)
+            Self.focusAppTab(appTab, in: window)
+        }
+    }
+
+    static func focusAppTab(_ appTab: AppTab, in window: WindowInfo) {
+        _ = WindowFocuser.focus(window, bringHere: true)
+        let pid = window.pid
+        let bundleID = window.bundleID
+        let windowID = window.id
+        let crossSpace = window.isCrossSpace
+        DispatchQueue.global(qos: .userInitiated).async {
+            if crossSpace {
+                let deadline = Date().addingTimeInterval(1.2)
+                while !WindowEnumerator.isOnCurrentSpace(windowID), Date() < deadline {
+                    Thread.sleep(forTimeInterval: 0.06)
                 }
-                _ = AppTabs.select(appTab, pid: pid, bundleID: bundleID, windowID: windowID)
+                Thread.sleep(forTimeInterval: 0.1)
+            } else {
+                Thread.sleep(forTimeInterval: 0.08)
             }
+            _ = AppTabs.select(appTab, pid: pid, bundleID: bundleID, windowID: windowID)
         }
     }
 
@@ -215,6 +220,7 @@ extension SwitchModel {
                     guard !Task.isCancelled else { return }
                     self?.tabIndex[id] = tabs
                     self?.refreshLevelTabs()
+                    self?.refreshLauncherState()
                 }
             }
         }

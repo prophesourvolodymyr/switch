@@ -50,7 +50,7 @@ struct PickerSearchBar: View {
                 SearchCaret(color: prefs.accent.color, blinks: model.showsSearchBar && !prefs.effectiveDisableAnimations, text: model.filterText)
             }
             Spacer(minLength: 12)
-            countBadge
+            trailing
         }
         .padding(.horizontal, 24)
         .frame(height: PickerLayout.searchBarHeight)
@@ -70,14 +70,30 @@ struct PickerSearchBar: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Search")
-        .accessibilityValue("\(model.filterText), \(resultCount) results")
+        .accessibilityValue(accessibilityValue)
+    }
+
+    private var accessibilityValue: String {
+        let base = "\(model.filterText), \(resultCount) results"
+        guard let hit = model.launcherHit else { return base }
+        return base + ", Return will \(hit.verb.lowercased()) \(hit.target)"
+    }
+
+    @ViewBuilder
+    private var trailing: some View {
+        if let hit = model.launcherHit {
+            LauncherChip(hit: hit)
+        } else {
+            countBadge
+        }
     }
 }
 
-private struct SearchCaret: View {
+struct SearchCaret: View {
     let color: Color
     let blinks: Bool
     let text: String
+    var height: CGFloat = 30
     @State private var shown = true
 
     private struct Drive: Equatable {
@@ -88,7 +104,7 @@ private struct SearchCaret: View {
     var body: some View {
         RoundedRectangle(cornerRadius: 1.25, style: .continuous)
             .fill(color)
-            .frame(width: 2.5, height: 30)
+            .frame(width: 2.5, height: height)
             .opacity(shown ? 1 : 0)
             .task(id: Drive(text: text, blinks: blinks)) {
                 shown = true

@@ -172,6 +172,33 @@ struct SwitchView: View {
     }
 
     var body: some View {
+        ZStack(alignment: .top) {
+            pickerStack
+                .blur(radius: model.naming == nil ? 0 : 4)
+                .opacity(model.naming == nil ? 1 : 0.6)
+                .allowsHitTesting(model.naming == nil)
+                .animation(switcherAnimation(.easeOut(duration: 0.2)), value: model.naming == nil)
+            if let session = model.naming {
+                NamingPopup(session: session)
+                    .transition(.opacity)
+            }
+            if let toast = model.savedToast {
+                SavedToast(text: toast)
+                    .padding(.bottom, 18)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .allowsHitTesting(false)
+            }
+        }
+        .frame(width: model.panelSize.width, height: model.panelSize.height, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .environment(\.colorScheme, .dark)
+        .coordinateSpace(name: "picker")
+        .onPreferenceChange(SelectedCardFrameKey.self) { model.selectedCardFrame = $0 }
+        .animation(switcherAnimation(.spring(response: 0.3, dampingFraction: 0.85)), value: model.savedToast)
+    }
+
+    private var pickerStack: some View {
         VStack(spacing: PickerLayout.launcherGap) {
             if model.searchBarReserved {
                 PickerSearchBar()
@@ -322,7 +349,22 @@ struct SwitchView: View {
         .padding(.bottom, PickerLayout.gridBottomPadding)
     }
 
+    @ViewBuilder
     private var emptyState: some View {
+        if !model.suggestions.isEmpty {
+            SuggestionList()
+        } else {
+            plainEmptyState
+        }
+    }
+
+    private func cardFrameReporter(selected: Bool) -> some View {
+        GeometryReader { proxy in
+            Color.clear.preference(key: SelectedCardFrameKey.self, value: selected ? proxy.frame(in: .named("picker")) : nil)
+        }
+    }
+
+    private var plainEmptyState: some View {
         VStack(spacing: 8) {
             Image(systemName: model.filterText.isEmpty ? "rectangle.stack" : "magnifyingglass")
                 .font(.system(size: 20, weight: .medium))
@@ -439,6 +481,7 @@ struct SwitchView: View {
         .padding(PickerLayout.tilePadding)
         .background { ToshCardGlass(shape: RoundedRectangle(cornerRadius: cardRadius, style: .continuous)) }
         .modifier(SelectionChrome(selected: selected, hovered: hovered, cornerRadius: cardRadius, accent: prefs.accent.color, animated: animationsEnabled))
+        .background(cardFrameReporter(selected: selected))
         .contentShape(Rectangle())
         .onHover { handleHover($0, windowID: window.id, index: index) }
         .onTapGesture { handleTap(index: index) }
@@ -515,6 +558,7 @@ struct SwitchView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background { ToshCardGlass(shape: RoundedRectangle(cornerRadius: rowRadius, style: .continuous)) }
         .modifier(SelectionChrome(selected: selected, hovered: hovered, cornerRadius: rowRadius, accent: prefs.accent.color, animated: animationsEnabled))
+        .background(cardFrameReporter(selected: selected))
         .contentShape(Rectangle())
         .onHover { handleHover($0, windowID: window.id, index: index) }
         .onTapGesture { handleTap(index: index) }

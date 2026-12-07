@@ -3,12 +3,12 @@ import SwiftUI
 
 @MainActor
 final class SwitchModel: ObservableObject {
-    @Published var windows: [WindowInfo] = [] { didSet { refilter() } }
+    @Published var windows: [WindowInfo] = [] { didSet { refilter(); refreshLauncherState() } }
     @Published var selected: Int = 0 { didSet { announceSelection(); selectionDidChange() } }
     @Published var mode: HotkeyManager.Mode = .allWindows
     @Published var visible: Bool = false { didSet { if visible && !oldValue { announcedID = nil; announceSelection() } } }
     @Published var thumbnails: [CGWindowID: NSImage] = [:]
-    @Published var browserTabs: [BrowserTab] = [] { didSet { rearrangeBrowserTabs() } }
+    @Published var browserTabs: [BrowserTab] = [] { didSet { rearrangeBrowserTabs(); refreshLauncherState() } }
     var arrangedBrowserTabs: [BrowserTab] = []
     /// Bundle ID to the badge on that app's Dock icon, read once per arm (#92).
     @Published var dockBadges: [String: String] = [:]
@@ -23,6 +23,17 @@ final class SwitchModel: ObservableObject {
     @Published var panelSize = CGSize(width: 880, height: 560)
     /// Effective sticky for this invocation: global pref or a dedicated sticky binding (#131).
     @Published var stickySession = false
+    @Published var launcherHit: LauncherHit?
+    @Published var suggestions: [ProjectRecord] = []
+    @Published var suggestionSelected = 0
+    @Published var naming: NamingSession?
+    @Published var savedToast: String?
+    var savedToastWork: DispatchWorkItem?
+    var selectedCardFrame: CGRect?
+    var launcherHitDismissedFor: String?
+    var browserTabsFresh = false
+    var beginTextCapture: (() -> Bool)?
+    var endTextCapture: (() -> Void)?
 
     enum Zone { case windows, launcher, tabs }
     @Published var zone: Zone = .windows
@@ -148,7 +159,7 @@ final class SwitchModel: ObservableObject {
                              userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 
-    private var selectedWindow: WindowInfo? {
+    var selectedWindow: WindowInfo? {
         let list = filteredWindows
         return list.indices.contains(selected) ? list[selected] : nil
     }
@@ -183,6 +194,11 @@ final class SwitchModel: ObservableObject {
         armDisplayFrame = displayScoped ? SwitcherWindow.pickerScreen().map(Self.cgFrame) : nil
         armReverse = style.reverse
         quitPIDs.removeAll()
+        naming = nil
+        launcherHit = nil
+        launcherHitDismissedFor = nil
+        suggestions = []
+        suggestionSelected = 0
         filterText = ""
         resetSearchReserve()
         zone = .windows
@@ -561,7 +577,7 @@ final class SwitchModel: ObservableObject {
     /// Only if nothing (hover, arrows) moved the selection since, or the chord would hit a neighbor.
     func undoShiftStep() {
         defer { shiftStep = nil }
-        guard !tabWidgetActive else { return }
+        guard !tabWidgetActive, naming == nil else { return }
         let list = filteredWindows
         guard let step = shiftStep, list.indices.contains(selected), list[selected].id == step.to,
               let from = list.firstIndex(where: { $0.id == step.from }) else { return }
@@ -570,6 +586,8 @@ final class SwitchModel: ObservableObject {
 
     /// Taps wrap around; a held key (clamp) stops at the first and last window like native ⌘Tab (#200).
     func advance(reverse: Bool, clamp: Bool = false) {
+        guard naming == nil else { return }
+        dismissLauncherHit()
         if tabWidgetActive {
             advanceTabCard(reverse: reverse, clamp: clamp)
             return
@@ -580,6 +598,10 @@ final class SwitchModel: ObservableObject {
         }
         if zone == .launcher {
             moveLauncher(reverse ? -1 : 1, wrap: !clamp)
+            return
+        }
+        if movesSuggestions {
+            moveSuggestion(reverse ? -1 : 1)
             return
         }
         let list = filteredWindows
@@ -593,6 +615,7 @@ final class SwitchModel: ObservableObject {
     }
 
     func navigate(direction: HotkeyManager.Direction) {
+        dismissLauncherHit()
         if tabWidgetActive {
             navigateTabCards(direction)
             return
@@ -607,6 +630,13 @@ final class SwitchModel: ObservableObject {
             case .right: moveLauncher(1)
             case .up: zone = .windows
             case .down: break
+            }
+            return
+        }
+        if movesSuggestions {
+            switch direction {
+            case .left, .up: moveSuggestion(-1)
+            case .right, .down: moveSuggestion(1)
             }
             return
         }
@@ -628,6 +658,12 @@ final class SwitchModel: ObservableObject {
     func pickIndex(_ index: Int) {
         if tabWidgetActive {
             pickTabCard(index)
+            return
+        }
+        if movesSuggestions {
+            guard suggestions.indices.contains(index) else { return }
+            suggestionSelected = index
+            commitAndDismiss?()
             return
         }
         guard filteredWindows.indices.contains(index) else { return }
@@ -669,6 +705,7 @@ final class SwitchModel: ObservableObject {
         filterText.append(char)
         selected = 0
         tabCardSelected = 0
+        suggestionSelected = 0
     }
 
     func backspaceFilter() {
@@ -676,6 +713,7 @@ final class SwitchModel: ObservableObject {
         filterText.removeLast()
         selected = 0
         tabCardSelected = 0
+        suggestionSelected = 0
     }
 
     private var selfFront: Bool {
@@ -711,6 +749,19 @@ final class SwitchModel: ObservableObject {
     }
 
     func commit(stickyQuickTap: Bool = false) {
+        if naming != nil {
+            cancel()
+            return
+        }
+        if let hit = launcherHit {
+            runLauncher(hit)
+            return
+        }
+        if movesSuggestions, suggestions.indices.contains(suggestionSelected) {
+            LauncherOpener.open(suggestions[suggestionSelected])
+            cancel()
+            return
+        }
         if tabWidgetActive {
             commitTabCard()
             return
@@ -772,10 +823,15 @@ final class SwitchModel: ObservableObject {
     /// Never block arm(): osascript per browser takes hundreds of ms, and waiting on it pumps the run loop.
     private func refreshBrowserTabs(for gen: Int, force: Bool) {
         let minimum: TimeInterval = SwitchPreferences.shared.lite ? 10 : 3
-        if !force, !browserTabs.isEmpty, Date().timeIntervalSince(lastBrowserRefresh) < minimum { return }
+        if !force, !browserTabs.isEmpty, Date().timeIntervalSince(lastBrowserRefresh) < minimum {
+            browserTabsFresh = true
+            return
+        }
+        browserTabsFresh = false
         lastBrowserRefresh = Date()
         BrowserTabs.refresh { [weak self] tabs in
             guard let self, self.armGeneration == gen, self.visible else { return }
+            self.browserTabsFresh = true
             TabRecency.shared.observe(tabs)
             self.browserTabs = tabs
             self.refreshLevelTabs()
@@ -790,6 +846,11 @@ final class SwitchModel: ObservableObject {
         stopPreview()
         resetTabs()
         resetTabWidget()
+        naming = nil
+        endTextCapture?()
+        launcherHit = nil
+        launcherHitDismissedFor = nil
+        suggestions = []
         filterText = ""
         refreshTimer?.invalidate()
         refreshTimer = nil

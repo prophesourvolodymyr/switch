@@ -54,6 +54,15 @@ final class HotkeyManager {
     var onShiftTap: (() -> Void)?
     var onWidgetToggle: (() -> Void)?
     var onPreviewEscape: (() -> Void)?
+    var onNameSelected: (() -> Void)?
+    var onNamingInput: ((NamingKey) -> Void)?
+
+    enum NamingKey: Equatable {
+        case character(Character)
+        case backspace
+        case commit
+        case escape
+    }
 
     private let stateLock = NSLock()
     private var tap: CFMachPort?
@@ -62,6 +71,8 @@ final class HotkeyManager {
     private var armedBinding: HotkeyBinding?
     private var armedSticky = false
     private var armedAt: Date?
+    private var textCapture = false
+    private var stickyBeforeCapture = false
     /// Bumped per arm. shownArmGen is the last one main received, so main never clears an arm it hasn't seen.
     private var armGen = 0
     private var shownArmGen = 0
@@ -376,6 +387,16 @@ final class HotkeyManager {
                 }
             }
 
+            stateLock.lock()
+            let capturing = textCapture
+            stateLock.unlock()
+            if capturing {
+                if let key = namingKey(for: kc, event: event) {
+                    onMain { $0.onNamingInput?(key) }
+                }
+                return nil
+            }
+
             if let stickyBinding = HotkeyConfig.shared[.stickyToggle],
                stickyBinding.matchesTrigger(keyCode: kc, flags: flags) {
                 if shouldPassThrough() { return Unmanaged.passUnretained(event) }
@@ -443,6 +464,10 @@ final class HotkeyManager {
                 // Vim's H moves left, so ⌘H needs Shift there (#171 left H out of home row keys for the same reason).
                 if actionModifierMatches && key == "h" && (!vimNavigation || shift) {
                     onMain { $0.onHideSelected?() }
+                    return nil
+                }
+                if actionModifierMatches && key == "a" && !homeRow {
+                    onMain { $0.onNameSelected?() }
                     return nil
                 }
                 if key == "," && (cmd || activeBinding?.modifiersHeld(flags) == true) {
@@ -607,6 +632,7 @@ final class HotkeyManager {
         armedAt = nil
         advanced = false
         previewActive = false
+        textCapture = false
         shiftTapPending = false
         shiftRepeating = false
     }
@@ -627,6 +653,36 @@ final class HotkeyManager {
         stateLock.lock()
         clearArmedLocked()
         stateLock.unlock()
+    }
+
+    func beginTextCapture() -> Bool {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        guard armed != nil else { return false }
+        if !textCapture { stickyBeforeCapture = armedSticky }
+        armedSticky = true
+        textCapture = true
+        return true
+    }
+
+    func endTextCapture() {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        guard textCapture else { return }
+        textCapture = false
+        if armed != nil, !stickyBeforeCapture, let binding = armedBinding,
+           binding.modifiersHeld(CGEventSource.flagsState(.combinedSessionState)) {
+            armedSticky = false
+        }
+    }
+
+    private func namingKey(for kc: CGKeyCode, event: CGEvent) -> NamingKey? {
+        if kc == Self.kcEscape { return .escape }
+        if kc == Self.kcReturn || kc == Self.kcKeypadEnter { return .commit }
+        if kc == Self.kcDelete { return .backspace }
+        guard let c = layoutChar(from: event) else { return nil }
+        if c.isLetter || c.isNumber || c == " " || c == "-" || c == "." || c == "," { return .character(c) }
+        return nil
     }
 
     /// Main thread. Clears the arm main has shown, never a newer one whose onArm is still queued.
@@ -740,3 +796,29 @@ final class HotkeyManager {
         Self.kcDigits.firstIndex(of: kc) ?? Self.kcKeypadDigits.firstIndex(of: kc)
     }
 }
+
+#if DEBUG
+extension HotkeyManager {
+    func armForTesting(sticky: Bool) {
+        stateLock.lock()
+        armed = .allWindows
+        armedBinding = HotkeyBinding.defaultAllWindows
+        armedSticky = sticky
+        armedAt = Date(timeIntervalSinceNow: -10)
+        advanced = false
+        stateLock.unlock()
+    }
+
+    func handleForTesting(type: CGEventType, event: CGEvent) -> Bool {
+        handle(type: type, event: event) == nil
+    }
+
+    var isStickyForTesting: Bool {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return armedSticky
+    }
+
+    var isArmedForTesting: Bool { isArmed }
+}
+#endif

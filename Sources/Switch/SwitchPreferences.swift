@@ -330,6 +330,10 @@ final class SwitchPreferences: ObservableObject {
         didSet { UserDefaults.standard.set(pinnedTabs.rawValue, forKey: SwitchPreferences.pinnedTabsKey) }
     }
 
+    @Published var rememberProjects: Bool {
+        didSet { UserDefaults.standard.set(rememberProjects, forKey: SwitchPreferences.rememberProjectsKey) }
+    }
+
     @Published var scrollSpeed: Double {
         didSet { UserDefaults.standard.set(scrollSpeed, forKey: SwitchPreferences.scrollSpeedKey) }
     }
@@ -491,6 +495,7 @@ final class SwitchPreferences: ObservableObject {
     nonisolated static let recentWindowCountKey = "switch.recentWindowCount"
     nonisolated static let tabWidgetShortcutKey = "switch.tabWidgetShortcut"
     nonisolated static let pinnedTabsKey = "switch.pinnedTabs"
+    nonisolated static let rememberProjectsKey = "switch.rememberProjects"
     nonisolated static let scrollSpeedKey = "switch.scrollSpeed"
     nonisolated static let titlePillsKey = "switch.titlePills"
     nonisolated static let lowPowerLiteKey = "switch.lowPowerLite"
@@ -589,6 +594,7 @@ final class SwitchPreferences: ObservableObject {
         recentWindowCount = min(max(UserDefaults.standard.read(SwitchPreferences.recentWindowCountKey, default: 6), 2), 12)
         tabWidgetShortcut = UserDefaults.standard.read(SwitchPreferences.tabWidgetShortcutKey, default: true)
         pinnedTabs = PinnedTabs(rawValue: UserDefaults.standard.string(forKey: SwitchPreferences.pinnedTabsKey) ?? "") ?? .last
+        rememberProjects = UserDefaults.standard.read(SwitchPreferences.rememberProjectsKey, default: true)
         scrollSpeed = min(max(UserDefaults.standard.read(SwitchPreferences.scrollSpeedKey, default: 1.8), 1), 4)
         titlePills = UserDefaults.standard.read(SwitchPreferences.titlePillsKey, default: true)
         lowPowerLite = UserDefaults.standard.read(SwitchPreferences.lowPowerLiteKey, default: true)

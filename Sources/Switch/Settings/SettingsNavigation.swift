@@ -13,7 +13,7 @@ enum SettingsSidebarStep {
 
 struct SettingsNavigation: Equatable {
     static let groups: [[SettingsPage]] = [
-        [.general, .picker, .shortcuts, .appearance],
+        [.general, .picker, .windows, .shortcuts, .appearance],
         [.iphone, .permissions],
         [.about],
     ]

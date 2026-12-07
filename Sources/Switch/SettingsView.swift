@@ -27,6 +27,8 @@ struct SettingsView: View {
         case .picker:
             layout { pickerSections }
                 .onAppear(perform: loadOpenWindows)
+        case .windows:
+            layout { SavedWindowsSettingsView() }
         case .shortcuts:
             layout { shortcutsSections }
         case .appearance:

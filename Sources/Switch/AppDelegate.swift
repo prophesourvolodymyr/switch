@@ -89,6 +89,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkey.onWidgetToggle = { MainActor.assumeIsolated { SwitchPreferences.shared.widgetMode.toggle() } }
         hotkey.onSpace = { present(); model.handleSpace() }
         hotkey.onShiftTap = { present(); model.toggleTabLevel() }
+        hotkey.onNameSelected = { present(); model.beginNaming() }
+        hotkey.onNamingInput = { model.namingInput($0) }
+        model.beginTextCapture = { [weak hotkey] in hotkey?.beginTextCapture() ?? false }
+        model.endTextCapture = { [weak hotkey] in hotkey?.endTextCapture() }
         hotkey.onPreviewEscape = { model.stopPreview() }
         model.onPreviewActiveChanged = { [weak hotkey] active in hotkey?.setPreviewActive(active) }
         model.onShowPreview = { [weak window] target in window?.showPreview(for: target) ?? false }
@@ -228,6 +232,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated {
                 guard let self, self.model?.visible == true else { return }
                 cancelAndDismiss()
+            }
+        }
+
+        let workspaceCenter = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
+            workspaceCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                MainActor.assumeIsolated {
+                    guard self?.model?.naming != nil else { return }
+                    let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                    if app?.processIdentifier == ProcessInfo.processInfo.processIdentifier { return }
+                    cancelAndDismiss()
+                }
             }
         }
     }
