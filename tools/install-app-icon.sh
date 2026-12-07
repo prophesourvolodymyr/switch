@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
-# Generate every required size from tools/icon-1024.png and write Contents.json
-# into Sources/Switch/Resources/Assets.xcassets/AppIcon.appiconset/
+# Generate every required size from tools/icon-1024.png into the Mac AppIcon set,
+# and copy tools/icon-ios-1024.png into the iOS remote's AppIcon set.
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 MASTER="$PROJECT_DIR/tools/icon-1024.png"
+IOS_MASTER="$PROJECT_DIR/tools/icon-ios-1024.png"
 ICONSET="$PROJECT_DIR/Sources/Switch/Resources/Assets.xcassets/AppIcon.appiconset"
+IOS_ICONSET="$PROJECT_DIR/../ios/Sources/SwitchinToshRemote/Assets.xcassets/AppIcon.appiconset"
 
-if [[ ! -f "$MASTER" ]]; then
-    echo "missing master at $MASTER — run tools/render-icon.swift first"
+if [[ ! -f "$MASTER" || ! -f "$IOS_MASTER" ]]; then
+    echo "missing masters in $PROJECT_DIR/tools — run tools/render-icon.py first"
     exit 1
 fi
 
@@ -45,3 +47,8 @@ JSON
 
 echo "installed app icon to $ICONSET"
 ls -la "$ICONSET"
+
+if [[ -d "$IOS_ICONSET" ]]; then
+    cp "$IOS_MASTER" "$IOS_ICONSET/icon-1024.png"
+    echo "installed iOS app icon to $IOS_ICONSET"
+fi
