@@ -33,6 +33,12 @@ final class ControlHostService: ObservableObject {
 
     var pairedDevices: [PairedDevice] { pairingCoordinator.pairedDevices }
 
+    var advertisedEndpoints: [HostEndpoint] {
+        guard let address = TailscaleAddress.current(),
+              let port = (transportListener as? LocalNetworkHost)?.port else { return [] }
+        return [HostEndpoint(host: address, port: port)]
+    }
+
     init(
         secretStore: SecretStore = KeychainSecretStore(),
         settingsBridge: SettingsStoreBridge? = nil,

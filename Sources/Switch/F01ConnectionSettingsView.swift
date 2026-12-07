@@ -224,7 +224,7 @@ struct F01ConnectionSettingsView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
-                if let payload = try? PairingQRPayload(display: display) {
+                if let payload = try? PairingQRPayload(display: display, endpoints: service.advertisedEndpoints) {
                     HStack(alignment: .top, spacing: 18) {
                         PairingQRCodeView(payload: payload)
                         VStack(alignment: .leading, spacing: 8) {
