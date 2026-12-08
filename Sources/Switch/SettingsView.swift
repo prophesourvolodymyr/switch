@@ -722,7 +722,7 @@ struct SettingsView: View {
                                   value: $prefs.scrollSpeed, in: 1...4, step: 0.1)
                         SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Show thumbnails",
-                                  "Capture window previews. Turn off to run without Screen Recording.",
+                                  "Capture window previews in the picker. The iPhone Screen page is separate.",
                                   $prefs.showThumbnails)
                         SettingsDivider(inset: SettingsStyle.rowInset)
                         toggleRow("Show stoplights on thumbnails",

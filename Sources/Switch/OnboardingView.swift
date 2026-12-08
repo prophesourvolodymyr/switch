@@ -21,7 +21,7 @@ struct OnboardingView: View {
                     SettingsDivider()
                     SettingsRow(
                         title: "Screen Recording",
-                        detail: "Optional. Live thumbnails of your windows.",
+                        detail: "Optional. Live window thumbnails, and the Screen page on your iPhone.",
                         symbol: "rectangle.dashed.badge.record",
                         family: .rose
                     ) {

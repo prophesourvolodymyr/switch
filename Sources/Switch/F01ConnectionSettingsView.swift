@@ -397,9 +397,7 @@ struct F01ConnectionSettingsView: View {
 
                     permissionRow(
                         title: "Screen Recording",
-                        detail: SwitchPreferences.shared.showThumbnails
-                            ? "Required to capture live window thumbnails."
-                            : "Optional while window thumbnails are disabled.",
+                        detail: "Shows this Mac's screen on your iPhone and captures live window thumbnails.",
                         granted: permissions.screenCapture,
                         action: { permissions.openScreenCapture() }
                     )

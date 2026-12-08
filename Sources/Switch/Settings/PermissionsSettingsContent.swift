@@ -34,7 +34,7 @@ struct PermissionsSettingsContent: View {
                 SettingsDivider()
                 SettingsRow(
                     title: "Screen Recording",
-                    detail: "Optional. Live thumbnails of your windows in the picker.",
+                    detail: "Live window thumbnails in the picker, and the Screen page on your iPhone.",
                     symbol: "rectangle.dashed.badge.record",
                     family: .rose
                 ) {
@@ -43,7 +43,7 @@ struct PermissionsSettingsContent: View {
                 SettingsDivider()
                 SettingsToggleRow(
                     title: "Show thumbnails",
-                    detail: "Turn off to run without Screen Recording.",
+                    detail: "Turn off to stop capturing windows in the picker. The iPhone Screen page is separate.",
                     symbol: "photo.on.rectangle",
                     family: .violet,
                     isOn: $prefs.showThumbnails
