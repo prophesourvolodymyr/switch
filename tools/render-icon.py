@@ -17,15 +17,20 @@ HALF = LIGHT + np.array([0.0, 0.0, 1.0], np.float32)
 HALF /= np.linalg.norm(HALF)
 LIGHT_XY = LIGHT[:2] / np.linalg.norm(LIGHT[:2])
 
-LEFT = ((-0.167143, -0.096429), (0.57, 0.535714))
+LEFT = ((-0.167143, -0.027857), (0.57, 0.535714))
 RIGHT = ((0.173571, 0.040714), (0.563571, 0.535714))
 WIN_R = 0.192857
-SPLIT = (0.0225, 0.087857)
+SPLIT = (-0.13125, 0.117857)
 TILT = math.radians(15.0)
 FACE = (0.0, 0.117857)
 RF = 0.75
 WEIGHT = 1.25
 SMILE_DX = -0.115
+LIGHTS = (-0.617143, 0.387857)
+LIGHT_R = 0.038571
+LIGHT_STEP = 0.102857
+LIGHT_RELIEF = 1.6
+TRAFFIC = [np.array(c, np.float32) / 255.0 for c in ((255, 95, 87), (254, 188, 46), (40, 200, 64))]
 
 MODES = {
     "mac": dict(center=(512.0, 512.0), radius=412.0, bleed=False, shadow=(0.025, -0.06, 0.12, 0.5)),
@@ -104,9 +109,14 @@ def render(center, radius, bleed, shadow):
     tone = (1.0 - left) * (1.0 - side) + right * side
     window = left * (1.0 - side) + right * side
 
-    d_face = sd_face(p, q)
+    dots = [np.hypot(p - (LIGHTS[0] + i * LIGHT_STEP), q - LIGHTS[1]) - LIGHT_R for i in range(3)]
+    d_lights = dots[0]
+    for dot in dots[1:]:
+        d_lights = smooth_min(d_lights, dot, LIGHT_R * 0.9)
+    d_face = np.minimum(sd_face(p, q), d_lights)
+    d_relief = np.minimum(sd_face(p, q), d_lights * LIGHT_RELIEF)
     face = coverage(d_face * radius) * window
-    du = d_face / RF
+    du = d_relief / RF
     carve = 1.0 - smoothstep(-0.07, 0.02, du)
     lip = np.exp(-(np.maximum(du, 0.0) / 0.045) ** 2)
     h = (h + (lip * 0.011 - carve * 0.03) * RF) * radius
@@ -123,7 +133,7 @@ def render(center, radius, bleed, shadow):
     facing = np.where(lxy > 1e-4, np.maximum((nx * LIGHT_XY[0] + ny * LIGHT_XY[1]) / np.maximum(lxy, 1e-6), 0.0), 0.0)
     rim = 0.18 + 0.82 * facing * facing
 
-    ao = 1.0 - 0.24 * np.exp(-np.maximum(d_face, 0.0) / (0.055 * RF)) * (1.0 - carve) * window
+    ao = 1.0 - 0.24 * np.exp(-np.maximum(d_relief, 0.0) / (0.055 * RF)) * (1.0 - carve) * window
     sheen = 0.06 * (1.0 - smoothstep(-1.0, 1.0, q))
     gloss = ndh ** 34 * 0.16 + fres * 0.06 - sheen
     paper = 0.955 * (0.6 + 0.44 * wrap)
@@ -136,6 +146,11 @@ def render(center, radius, bleed, shadow):
     col = surface * (1.0 - face) + ink * face
     rgb = np.repeat(col[..., None], 3, axis=2)
     rgb[..., 2] *= 1.0 - 0.007 * tone * (1.0 - face)
+    enamel = (0.62 + 0.42 * wrap) - sheen
+    shine = ndh ** 34 * 0.16 + fres * 0.06
+    for dot, colour in zip(dots, TRAFFIC):
+        m = coverage(dot * radius)[..., None]
+        rgb = rgb * (1.0 - m) + (enamel[..., None] * colour + shine[..., None]) * m
 
     alpha = body_a
     if shadow is not None:
