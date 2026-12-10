@@ -6,6 +6,7 @@ final class PairingCoordinator: ObservableObject {
     private let hostIdentity: DeviceIdentity
     private let hostID: HostID
     private let secrets: SecretStore
+    private let roster: PairedDeviceRoster
     private let clock: CoreClock
     private var activeCode: String?
     private var activeClientPublicKey: Data?
@@ -24,6 +25,8 @@ final class PairingCoordinator: ObservableObject {
         self.hostID = hostID
         self.secrets = secrets
         self.clock = clock
+        self.roster = PairedDeviceRoster(secrets: secrets) { SettingsStoreBridge.deviceAccount($0) }
+        self.pairedDevices = roster.load()
     }
 
     func beginPairing() -> PairingAttemptDisplay {
@@ -94,8 +97,10 @@ final class PairingCoordinator: ObservableObject {
         let now = clock.now()
         let paired = PairedDevice(identity: client, pairedAt: now, lastSeenAt: now)
         try secrets.write(publicKey, account: SettingsStoreBridge.deviceAccount(client.id))
-        pairedDevices.removeAll { $0.identity.id == client.id }
-        pairedDevices.append(paired)
+        var updated = pairedDevices.filter { $0.identity.id != client.id }
+        updated.append(paired)
+        try roster.save(updated)
+        pairedDevices = updated
         clearActive(status: .approved)
         return paired
     }
@@ -111,7 +116,9 @@ final class PairingCoordinator: ObservableObject {
         guard pairedDevices.contains(where: { $0.identity.id == deviceID }) else {
             throw CoreError(code: .invalidInput)
         }
-        pairedDevices.removeAll { $0.identity.id == deviceID }
+        let remaining = pairedDevices.filter { $0.identity.id != deviceID }
+        try roster.save(remaining)
+        pairedDevices = remaining
         try secrets.delete(account: SettingsStoreBridge.deviceAccount(deviceID))
         try secrets.delete(account: SettingsStoreBridge.sessionAccount(deviceID))
     }
@@ -121,6 +128,7 @@ final class PairingCoordinator: ObservableObject {
             try secrets.delete(account: SettingsStoreBridge.deviceAccount(device.identity.id))
             try secrets.delete(account: SettingsStoreBridge.sessionAccount(device.identity.id))
         }
+        try roster.save([])
         pairedDevices.removeAll()
         if activeAttempt != nil {
             clearActive(status: .rejected)

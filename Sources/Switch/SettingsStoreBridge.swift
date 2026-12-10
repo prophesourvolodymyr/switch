@@ -22,7 +22,7 @@ final class SettingsStoreBridge {
                 switch scope {
                 case .pairedDevice(let deviceID): try secrets.delete(account: Self.deviceAccount(deviceID))
                 case .entireF01Store:
-                    for account in ["session", "host-key"] { try secrets.delete(account: account) }
+                    for account in ["session", "host-key", PairedDeviceRoster.account] { try secrets.delete(account: account) }
                 case .controlApp, .allControlApps: break
                 }
             }
@@ -117,7 +117,7 @@ final class SettingsStoreBridge {
         case .pairedDevice(let deviceID):
             try deleteDeviceSecrets(deviceID)
         case .entireF01Store:
-            for account in ["session", "host-key"] {
+            for account in ["session", "host-key", PairedDeviceRoster.account] {
                 try secrets.delete(account: account)
             }
         case .controlApp, .allControlApps:

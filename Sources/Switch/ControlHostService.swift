@@ -134,7 +134,7 @@ final class ControlHostService: ObservableObject {
     func start() {
         guard !started else { return }
         started = true
-        state = .unpaired
+        state = pairedDevices.isEmpty ? .unpaired : .connected
         capabilityRegistry.refreshSystemPermissions()
         settingsBridge.writeHostDocument()
         refreshSnapshot()
