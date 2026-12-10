@@ -48,6 +48,7 @@
 		432DB91BFAB7C9E4A1AF95AB /* PickerModes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96499EB3AB16D0502E999DD1 /* PickerModes.swift */; };
 		454C82C7A6B7ED91C3613A21 /* BentoLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D2A5EEC984AF71866BDF6DB /* BentoLayout.swift */; };
 		45646B6DF89BE63535094A18 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8C207A98FA09E1C50440EDAC /* Assets.xcassets */; };
+		47DE325C6B33457C07D245EF /* HostEndpointStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A57694C60A60CDB6FB2F007 /* HostEndpointStore.swift */; };
 		495D9261A226F119607D72CB /* DeckHostKit in Frameworks */ = {isa = PBXBuildFile; productRef = 7BAD6AA031E15A0688CDE0E0 /* DeckHostKit */; };
 		4B8379F458D3B8D68AF983FE /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06BF39942B6912F77ADA070D /* AppSettings.swift */; };
 		4BFC4A501E3784E6AF94DD7C /* LivePreviewStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFCBA56E5F1EDBCE0A727596 /* LivePreviewStream.swift */; };
@@ -192,6 +193,7 @@
 		5054365D879C2553D3A03C05 /* TabCardBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabCardBuilder.swift; sourceTree = "<group>"; };
 		5659B2CA327C96493C2DC415 /* LivePreviewWindowResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LivePreviewWindowResolver.swift; sourceTree = "<group>"; };
 		569B0D1BFD369F0A40075956 /* MarketplaceAccountViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketplaceAccountViews.swift; sourceTree = "<group>"; };
+		5A57694C60A60CDB6FB2F007 /* HostEndpointStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostEndpointStore.swift; sourceTree = "<group>"; };
 		5C1DF76D9554EA22AE6E35D1 /* CapabilityRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapabilityRegistry.swift; sourceTree = "<group>"; };
 		5D2A5EEC984AF71866BDF6DB /* BentoLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BentoLayout.swift; sourceTree = "<group>"; };
 		5DC0ECB33B8D16592ABC40D0 /* SwitcherWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwitcherWindow.swift; sourceTree = "<group>"; };
@@ -304,6 +306,7 @@
 		0EDE251313079F621219EB98 /* SwitchinToshRemote */ = {
 			isa = PBXGroup;
 			children = (
+				5A57694C60A60CDB6FB2F007 /* HostEndpointStore.swift */,
 				340C1F59412619826C893088 /* LocalNetworkPairingClient.swift */,
 				1CB44674E6D59FE6DD057C0D /* RemoteClientContracts.swift */,
 			);
@@ -787,6 +790,7 @@
 				13BAC34E4030E0ED2F420CD2 /* ControlHostLifecycleTests.swift in Sources */,
 				A8B031B8420E4554FBD88F34 /* DeckHostIntegrationTests.swift in Sources */,
 				CDADC43A717944DBAD8C665B /* DeckWireEndToEndTests.swift in Sources */,
+				47DE325C6B33457C07D245EF /* HostEndpointStore.swift in Sources */,
 				8FDAD95E8B8FB80410243A71 /* LocalNetworkPairingClient.swift in Sources */,
 				6974BBFA6CE65CEF1536BDC4 /* NamingKeysTests.swift in Sources */,
 				B9F463D169F392C4632969E9 /* PickerSectionsTests.swift in Sources */,
