@@ -19,8 +19,10 @@ final class StatusBarController {
 
     private func configure(_ item: NSStatusItem) {
         if let button = item.button {
-            let img = NSImage(systemSymbolName: warning == nil ? "square.on.square" : "exclamationmark.triangle",
-                              accessibilityDescription: "SwitchinTosh")
+            let img = warning == nil
+                ? NSImage(named: "MenuBarIcon")
+                : NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
+            img?.accessibilityDescription = "SwitchinTosh"
             img?.isTemplate = true
             button.image = img
             button.toolTip = warning
